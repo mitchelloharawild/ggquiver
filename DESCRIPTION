@@ -24,4 +24,4 @@ BugReports: https://github.com/mitchelloharawild/ggquiver/issues
 License: GPL-3
 Encoding: UTF-8
 ByteCompile: true
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.1
