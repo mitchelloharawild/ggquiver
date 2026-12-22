@@ -15,6 +15,7 @@ knitr::opts_chunk$set(
 )
 has_ggarrow <- all(vapply(c("dplyr", "ggarrow"), requireNamespace, logical(1), quietly = TRUE))
 has_maps <- all(vapply(c("dplyr", "maps", "sf"), requireNamespace, logical(1), quietly = TRUE))
+has_maps <- has_maps && packageVersion("sf") >= "1.1-0"
 ```
 
 A quiver plot draws a vector field: a set of positions that each have a direction and a size, such as wind, ocean currents or the movement of animals. ggquiver adds these plots to ggplot2.

@@ -159,7 +159,7 @@ test_that("Curved arrows draw with each coord", {
   if (requireNamespace("mapproj", quietly = TRUE)) {
     coords <- c(coords, coord_map(), coord_map("orthographic", orientation = c(0, 0, 0)))
   }
-  if (requireNamespace("sf", quietly = TRUE)) {
+  if (requireNamespace("sf", quietly = TRUE) && packageVersion("sf") >= "1.1-0") {
     coords <- c(coords, coord_sf(), coord_sf(crs = 3857, default_crs = sf::st_crs(4326)))
   }
   for (coord in coords) {
