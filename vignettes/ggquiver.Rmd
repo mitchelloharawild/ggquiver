@@ -1,0 +1,278 @@
+---
+title: "Introduction to ggquiver"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduction to ggquiver}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>",
+  fig.width = 5, fig.height = 4, fig.align = "center",
+  eval = requireNamespace("dplyr", quietly = TRUE)
+)
+has_maps <- all(vapply(c("dplyr", "maps", "sf"), requireNamespace, logical(1), quietly = TRUE))
+```
+
+A quiver plot draws a vector field: a set of positions that each have a direction and a size, such as wind, ocean currents or the movement of animals. ggquiver adds these plots to ggplot2.
+
+This vignette shows how to draw a field, adjust its arrows, and use vectors from gridded data, functions and scattered data. It assumes that you know ggplot2, but not quiver plots.
+
+```{r}
+library(ggplot2)
+library(ggquiver)
+library(dplyr, warn.conflicts = FALSE)
+```
+
+## Your first quiver plot
+
+Each arrow needs a position (`x` and `y`) and a vector (`u` and `v`). `u` is the movement along the x axis, and `v` is the movement along the y axis.
+
+Most examples here use the same field, a spiral that turns anticlockwise and flows in towards the centre. It is calculated at each point of a regular grid.
+
+```{r}
+spiral <- expand.grid(x = seq(-3, 3, 0.5), y = seq(-2, 2, 0.5)) |>
+  mutate(u = -y - 0.3 * x, v = x - 0.3 * y)
+head(spiral, 3)
+```
+
+`geom_quiver()` draws an arrow for each row.
+
+```{r first, fig.alt = "A grid of straight arrows circling anticlockwise and inwards. Arrows are longest at the edges and shortest near the centre."}
+p <- ggplot(spiral, aes(x = x, y = y, u = u, v = v)) +
+  coord_equal()
+p + geom_quiver()
+```
+
+`coord_equal()` makes one unit the same size on both axes. Without it, the plot is stretched to fill the space and the arrows point in misleading directions.
+
+## Arrows
+
+### Alignment
+
+The spiral above looks skewed, although the field is symmetric. This is because each arrow starts at its point, so the arrows on every side are shifted in the direction of the flow.
+
+`pivot` is the part of the arrow that is placed on the point, from `0` (the default) to `1`. The points are shown in red here.
+
+```{r pivot, fig.show = "hold", fig.align = "default", fig.width = 4, fig.height = 3.2, out.width = "32%", fig.alt = c("With pivot = 0, each arrow starts at its point and the spiral looks skewed.", "With pivot = 0.5, each arrow is centred on its point and the spiral looks symmetric.", "With pivot = 1, each arrow ends at its point and the spiral is skewed the opposite way.")}
+points <- geom_point(colour = "red", size = 0.8)
+p + geom_quiver(pivot = 0) + points + ggtitle("pivot = 0")
+p + geom_quiver(pivot = 0.5) + points + ggtitle("pivot = 0.5")
+p + geom_quiver(pivot = 1) + points + ggtitle("pivot = 1")
+```
+
+Use `pivot = 0.5` when the vector describes the flow at its point, such as wind at a weather station. The rest of the spiral examples use it. Use `pivot = 0` when a movement starts at the point, and `pivot = 1` when it ends there.
+
+### Length
+
+#### Relative lengths
+
+Points on a regular grid are detected automatically, and the arrows are scaled so that the longest one fits the gap between points. An arrow twice as long is a vector twice as large, but its length can't be read from the axes.
+
+Use `scale` to make every arrow longer or shorter, such as `scale = 2` for arrows twice as long.
+
+#### Lengths in axis units
+
+Sometimes the vectors are in the units of the axes. `ggplot2::seals` describes the movement of seals, as the change in longitude and latitude from each position. With `scale_to = "data"` and the default `pivot = 0`, each arrow ends at the position that the movement leads to. This example shows part of the data, off the coast of California.
+
+```{r seals, fig.alt = "Arrows showing seal movements off the coast of California, drawn at their actual size in degrees."}
+seals |>
+  filter(long > -132, lat < 38) |>
+  ggplot(aes(x = long, y = lat, u = delta_long, v = delta_lat)) +
+  geom_quiver(scale_to = "data") +
+  coord_quickmap()
+```
+
+If the vectors are speeds, `scale` is then a length of time. For speeds in kilometres per hour on axes in kilometres, `scale = 24` draws the distance covered in 24 hours.
+
+Points that aren't on a regular grid have no single gap to fit, so they are drawn in axis units by default.
+
+#### Equal lengths
+
+A few large vectors can make the rest too short to see. `normalize = TRUE` draws all arrows with the same length, so they only show direction. The size of each vector is available as `after_stat(magnitude)`, which can be shown with colour instead.
+
+```{r normalize, fig.alt = "The spiral with arrows of equal length. Colour shows that vectors are larger further from the centre."}
+p + geom_quiver(aes(colour = after_stat(magnitude)), normalize = TRUE, pivot = 0.5)
+```
+
+### Number
+
+Too many arrows are hard to read. `grid_dim` estimates the field on a new grid, given as the number of points along each axis. The arrows are then scaled to fit the new grid.
+
+```{r grid-dim, fig.show = "hold", fig.align = "default", fig.width = 4, fig.height = 3, out.width = "49%", fig.alt = c("The spiral on a dense grid, with arrows too small to read easily.", "The same field with 9 by 6 arrows, which are longer and easier to read.")}
+dense <- expand.grid(x = seq(-3, 3, 0.15), y = seq(-2, 2, 0.15)) |>
+  mutate(u = -y - 0.3 * x, v = x - 0.3 * y)
+p_dense <- ggplot(dense, aes(x = x, y = y, u = u, v = v)) +
+  coord_equal()
+
+p_dense + geom_quiver(pivot = 0.5)
+p_dense + geom_quiver(pivot = 0.5, grid_dim = c(9, 6))
+```
+
+The new points can be between your data points, where the vectors are interpolated.
+
+### Shape
+
+Arrows are straight by default. A straight arrow shows the direction at a single point. If it is long, it can point somewhere that the flow never goes. With `curve = TRUE`, arrows bend to follow the field.
+
+```{r curve, fig.show = "hold", fig.align = "default", fig.width = 4, fig.height = 3, out.width = "49%", fig.alt = c("Long straight arrows on the spiral, which cut across the direction of their neighbours.", "Curved arrows of the same lengths, which bend around the centre of the spiral.")}
+p + geom_quiver(grid_dim = c(7, 5), scale = 1.5, pivot = 0.5)
+p + geom_quiver(grid_dim = c(7, 5), scale = 1.5, pivot = 0.5, curve = TRUE)
+```
+
+A curved arrow is as long as the matching straight arrow, measured along the curve. That length comes from the vector at its point. It shows the direction of the flow along the way, but not changes in speed, so it isn't the exact path of something moving through the field.
+
+Straight arrows are the better choice when:
+
+* arrows are short, because the curves are too slight to see.
+* the vectors between your data points are unknown, because a curve suggests that you know them.
+
+Curved arrows stop early if they reach a point that the field flows into, such as the centre of this spiral. Arrows that leave the grid follow the vectors at its edge.
+
+### Scale across facets
+
+Facets share one scale, so arrow lengths can be compared between panels. Here the second flow is three times as fast.
+
+```{r facets, fig.width = 6, fig.height = 3, fig.alt = "Two panels of the spiral. Arrows in the triple speed panel are three times as long as those in the normal speed panel."}
+flows <- bind_rows(
+  "Normal speed" = spiral,
+  "Triple speed" = mutate(spiral, u = 3 * u, v = 3 * v),
+  .id = "flow"
+)
+
+ggplot(flows, aes(x = x, y = y, u = u, v = v)) +
+  geom_quiver(grid_dim = c(7, 5), pivot = 0.5) +
+  facet_wrap(vars(flow)) +
+  coord_equal()
+```
+
+If only the pattern in each panel matters, `scale_to = "panel"` scales each one separately. Lengths can't then be compared between panels.
+
+## Sources of vectors
+
+Vectors can come from data or from a function. What you have decides how to draw them, and what is needed for curved arrows:
+
+| You have | Draw it with | Curved arrows |
+|:---|:---|:---|
+| Vectors on a grid | the `u` and `v` aesthetics | follow the data, interpolated between points |
+| A function | `stat_quiver_function()` | follow the function |
+| Scattered vectors | the `u` and `v` aesthetics | need a function or model, given as `field` |
+| Vectors with a known turn rate | the `u`, `v` and `turn` aesthetics | are arcs of a circle |
+
+### Gridded data
+
+The spiral is gridded data: it has a row for every combination of its `x` and `y` positions. The vectors between these points can be interpolated, so `grid_dim` and `curve = TRUE` work without any more information.
+
+The spacing of the grid can be uneven. The arrows are then drawn in axis units by default, and `scale_to = "spacing"` fits them to the smallest gap instead.
+
+### Functions
+
+`stat_quiver_function()` draws a function of `x` and `y` that returns `u` and `v`. It chooses the grid for you, so there is no data to prepare. This example is the motion of a pendulum.
+
+```{r function, fig.alt = "Arrows of a pendulum's motion, circling the origin and flowing past it at the top and bottom."}
+pendulum <- function(x, y) list(u = y, v = -sin(x))
+
+ggplot() +
+  stat_quiver_function(
+    fun = pendulum, xlim = c(-5, 5), ylim = c(-3, 3),
+    grid_dim = c(13, 9), pivot = 0.5
+  ) +
+  coord_equal() +
+  labs(x = "Angle", y = "Angular velocity")
+```
+
+### Scattered data
+
+These 40 noisy measurements of the spiral are at random positions. They are drawn in axis units by default, so `scale = 0.3` shortens the arrows to reduce overlap.
+
+```{r scattered, fig.alt = "Forty straight arrows at scattered positions, roughly circling anticlockwise."}
+set.seed(2026)
+measured <- tibble(
+  x = runif(40, -3, 3),
+  y = runif(40, -2, 2),
+  u = -y - 0.3 * x + rnorm(40, sd = 0.3),
+  v = x - 0.3 * y + rnorm(40, sd = 0.3)
+)
+
+ggplot(measured, aes(x = x, y = y, u = u, v = v)) +
+  geom_quiver(scale = 0.3, pivot = 0.5) +
+  coord_equal()
+```
+
+The vectors between scattered points can't be interpolated, so `grid_dim` and `curve = TRUE` give an error. Instead, fit a model to the measurements. A linear model suits this field, but any model that predicts `u` and `v` will work.
+
+```{r model}
+fit <- lm(cbind(u, v) ~ x + y, data = measured)
+fitted_field <- function(x, y) as.data.frame(predict(fit, data.frame(x, y)))
+```
+
+Give the model's predictions as the `field`, and leave out `u` and `v`. The model can then be drawn on a grid that covers the data, with straight or curved arrows.
+
+```{r field, fig.alt = "A regular grid of curved arrows showing the fitted spiral."}
+ggplot(measured, aes(x = x, y = y)) +
+  geom_quiver(field = fitted_field, grid_dim = c(7, 5), curve = TRUE, pivot = 0.5) +
+  coord_equal()
+```
+
+These arrows show the model and not the measurements, so they are only as good as its fit.
+
+## Example: storm tracks
+
+Sometimes you know how quickly each vector is turning. The `turn` aesthetic then draws it as an arc of a circle, without needing a field. It is in radians per unit of time, and positive values turn anticlockwise.
+
+This example uses four Atlantic storms from 2010 in `dplyr::storms`, which has their position every 6 hours. Turning only makes sense if both axes have the same units, so the positions are first projected to kilometres.
+
+```{r storms-project, eval = has_maps, message = FALSE}
+library(sf)
+atlantic <- "+proj=lcc +lat_1=20 +lat_2=50 +lat_0=30 +lon_0=-60 +units=km"
+
+tracks <- storms |>
+  filter(year == 2010, name %in% c("Danielle", "Igor", "Lisa", "Otto"), hour %% 6 == 0) |>
+  st_as_sf(coords = c("long", "lat"), crs = 4326) |>
+  st_transform(atlantic) |>
+  mutate(x = st_coordinates(geometry)[, "X"], y = st_coordinates(geometry)[, "Y"])
+```
+
+The velocity (km/h) and turn rate (radians/h) at each position come from the movement before it (`dx` and `dy`) and after it (`lead(dx)` and `lead(dy)`). `atan2()` gives the angle between the two movements.
+
+```{r storms-velocity, eval = has_maps}
+tracks <- tracks |>
+  group_by(name) |>
+  mutate(
+    dx = x - lag(x), dy = y - lag(y),
+    u = (dx + lead(dx)) / 12, v = (dy + lead(dy)) / 12,
+    turn = atan2(dx * lead(dy) - dy * lead(dx), dx * lead(dx) + dy * lead(dy)) / 6
+  ) |>
+  ungroup()
+```
+
+Each arrow shows 24 hours of movement, centred on the storm's position at midday. The points are the recorded positions. `geom_sf()` adds a map below them, and `coord_sf()` draws everything in the projection used above. Antarctica is left out because this projection distorts it.
+
+```{r storms, eval = has_maps, fig.width = 7, fig.height = 5, fig.alt = "Map of the north Atlantic with the tracks of four storms, each in its own colour. Curved arrows for each day follow the bends in the tracks."}
+world <- st_as_sf(maps::map("world", plot = FALSE, fill = TRUE)) |>
+  filter(ID != "Antarctica")
+
+tracks |>
+  filter(hour == 12, !is.na(turn)) |>
+  ggplot(aes(colour = name)) +
+  geom_sf(data = world, fill = "grey75", colour = NA) +
+  geom_sf(data = tracks, size = 0.5) +
+  geom_quiver(
+    aes(x, y, u = u, v = v, turn = turn),
+    curve = TRUE, pivot = 0.5, scale_to = "data", scale = 24
+  ) +
+  coord_sf(crs = atlantic, xlim = c(-3000, 4700), ylim = c(-2200, 3700)) +
+  labs(x = NULL, y = NULL, colour = "Storm")
+```
+
+The arrows bend with the tracks where a storm turns, and are almost straight where it moves steadily in one direction.
+
+## Learning more
+
+* `?geom_quiver` describes every option, including the style and size of arrowheads, and date and time axes.
+* `?stat_quiver_function` has more on drawing functions.
+* `?StatQuiver` shows how to add a new source of vectors, such as a model that is fitted within each panel.
+
+If you have used ggquiver before, some arguments have new names. The old ones still work, with a warning that shows what to use instead. See `news(package = "ggquiver")` for these and other changes.

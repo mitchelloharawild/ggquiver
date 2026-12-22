@@ -13,10 +13,13 @@ Imports:
     grid,
     lifecycle
 Suggests: 
+    dplyr,
+    knitr,
     mapproj,
     maps,
     sf,
     pkgdown,
+    rmarkdown,
     vdiffr,
     testthat
 Authors@R: person("Mitchell", "O'Hara-Wild", email = "mail@mitchelloharawild.com", role = c("aut", "cre"))
@@ -26,4 +29,5 @@ BugReports: https://github.com/mitchelloharawild/ggquiver/issues
 License: GPL-3
 Encoding: UTF-8
 ByteCompile: true
+VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1
