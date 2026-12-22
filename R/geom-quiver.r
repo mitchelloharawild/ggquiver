@@ -8,7 +8,7 @@
 #' @param scale A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length.
 #' @param scale_to What the arrows are scaled to when \code{scale = 1}:
 #' \describe{
-#' \item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions in every panel are regularly spaced along each axis, and \code{"data"} otherwise. Panels with a single position are ignored.}
+#' \item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions in every panel are regularly spaced along each axis (with gaps that differ by at most 2\%), and \code{"data"} otherwise. Panels with a single position are ignored.}
 #' \item{\code{"spacing"}}{makes the longest arrow in the layer as long as the smallest gap between x or y positions within any panel.}
 #' \item{\code{"panel"}}{is like \code{"spacing"}, but calculated separately for each panel. The longest arrow in each panel fills that panel's smallest gap, so arrow lengths cannot be compared between panels.}
 #' \item{\code{"data"}}{draws u and v in the units of the x and y axes.}
@@ -26,6 +26,11 @@
 #'
 #' @section Scaling arrows across facets:
 #' All panels of a faceted plot share one factor that converts the units of u and v into axis units, so vectors of 1 and 10 are drawn with lengths in the same ratio even if they are in different facets. The factor is measured in the units of the x and y axes, so panels with free scales can still show the same vector at different sizes. Use \code{scale_to = "panel"} to scale each panel separately.
+#'
+#' @section Date and time axes:
+#' Positions on date, time and discrete axes are treated as numbers: days since 1970-01-01 for dates, seconds since 1970-01-01 UTC for date-times, seconds since midnight for times of day, and 1, 2, 3, ... for discrete values. Arrows can start and end between whole days.
+#'
+#' Arrows are measured in the same units, so \code{u = 2} is 2 days on a date axis when \code{scale_to = "data"}. The exception is date-times when arrows are scaled to the spacing of the data. Gaps and arrows along these axes are then measured in seconds, minutes, hours or days: the largest of these that is no longer than the smallest gap in any panel. For example, a gap in hourly data has a length of 1.
 #'
 #' @section Arrowheads:
 #' The style of the arrowheads is set with \code{arrow = \link[grid]{arrow}()}, which controls their angle, which ends they are drawn on, and whether they are closed. Use \code{arrow = NULL} to draw lines without heads. The size of the heads is set with \code{head_size}, and the \code{length} given to \code{arrow()} is not used.

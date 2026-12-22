@@ -51,6 +51,18 @@
 
 * The deprecated arguments are now after `...`, so they must be named in full.
   Unnamed arguments after `position` are now matched to the new arguments.
+* Arrows on `Date` axes no longer snap to whole days, so they have their true
+  length and direction, and centred arrows keep their horizontal part. The same
+  applies to the whole periods of other time axes, such as those of the ggtime
+  package. Date-time axes keep their existing units.
+* `geom_quiver()` and `stat_quiver()` now work with discrete axes.
+* Automatic grid detection now compares the gaps between positions relative to
+  their size, and accepts differences of up to 2%. Closely spaced irregular
+  points, such as positions within 0.01 units, are no longer treated as a grid,
+  and evenly spaced data are recognised whatever their gaps.
+* Positions that only differ by floating point error, such as `0.3` and
+  `0.1 * 3`, are now treated as the same position. Previously arrows scaled to the
+  gap between them were too short to see.
 
 # ggquiver 0.5.0
 * Fixed automatic `vecsize` grid detection incorrectly rescaling arrows for 

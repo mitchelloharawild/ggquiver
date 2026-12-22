@@ -52,6 +52,20 @@ stat_quiver <- function(mapping = NULL, data = NULL,
 }
 
 
+# Functions that turn numbers into the time classes used by position scales
+time_classes <- list(
+  Date = .Date,
+  POSIXct = .POSIXct,
+  hms = function(at) structure(at, units = "secs", class = c("hms", "difftime"))
+)
+
+# The function that turns numbers on the original scale into drawn positions
+axis_transform <- function(scale, type) {
+  if (is.null(scale) || type == "other") return(identity)
+  if (type == "number") return(scale$transform)
+  function(at) scale$transform(time_classes[[type]](at))
+}
+
 #' @rdname geom_quiver
 #'
 #' @export
@@ -85,13 +99,19 @@ StatQuiver <- ggplot2::ggproto(
       return(ggproto_parent(Stat, self)$compute_layer(data, params, layout))
     }
 
+    params$types <- axis_types(layout$get_scales(data$PANEL[1]))
+
     panels <- lapply(split(data, data$PANEL, drop = TRUE), function(panel) {
-      # Invert scaling on positional aesthetics
+      # Invert scaling on positional aesthetics, or use the scale's own numbers
       scales <- layout$get_scales(panel$PANEL[1])
-      panel$x[!is.finite(panel$x)] <- NA
-      panel$y[!is.finite(panel$y)] <- NA
-      panel$x <- scales$x$get_transformation()$inverse(panel$x)
-      panel$y <- scales$y$get_transformation()$inverse(panel$y)
+      for (axis in intersect(c("x", "y"), names(panel))) {
+        panel[[axis]][!is.finite(panel[[axis]])] <- NA
+        panel[[axis]] <- merge_positions(panel[[axis]])
+        if (params$types[[axis]] != "other") {
+          panel[[axis]] <- scales[[axis]]$get_transformation()$inverse(panel[[axis]])
+        }
+        panel[[axis]] <- as.numeric(panel[[axis]])
+      }
       rows <- self$source(panel, scales, params)$data
 
       # Find the rows that will be drawn
@@ -103,60 +123,41 @@ StatQuiver <- ggplot2::ggproto(
       rows$magnitude <- sqrt(rows$u^2 + rows$v^2)
       rows$length <- if (isTRUE(params$normalize)) as.numeric(rows$magnitude > 0) else rows$magnitude
 
-      # Measure the smallest gap between positions, checking each axis for regular spacing
-      x_gap <- diff(sort(unique(rows$x[ok])))
-      y_gap <- diff(sort(unique(rows$y[ok])))
-      gap <- if (length(c(x_gap, y_gap)) > 0) min(x_gap, y_gap) else NA_real_
-      is_regular <- function(gap) length(unique(round(gap, 2))) <= 1
       list(
         data = rows,
-        gap = gap,
-        grid = is_regular(x_gap) && is_regular(y_gap),
+        gaps = lapply(rows[c("x", "y")], function(at) diff(sort(unique(at[ok])))),
         longest = max(rows$length[ok], 0, na.rm = TRUE)
       )
     })
 
-    # Find the factor that converts vector units to axis units, shared by all panels unless scaling to each panel
-    gap <- vapply(panels, `[[`, numeric(1), "gap")
-    longest <- vapply(panels, `[[`, numeric(1), "longest")
-    scale_to <- params$scale_to
-    if (scale_to == "auto") {
-      scale_to <- if (!all(is.na(gap)) && all(vapply(panels, `[[`, logical(1), "grid"))) "spacing" else "data"
-    }
-    if (scale_to == "spacing") {
-      gap[] <- if (all(is.na(gap))) NA_real_ else min(gap, na.rm = TRUE)
-      longest[] <- max(longest)
-    }
-    if (scale_to != "data" && any(is.na(gap) & longest > 0)) {
-      cli::cli_warn(c(
-        "!" = "{.fn stat_quiver} could not determine a grid size to scale arrows against.",
-        "i" = "At least two distinct x or y values are needed; vectors will not be scaled."
-      ))
-    }
-    factor <- if (scale_to == "data") {
-      rep(params$scale, length(panels))
-    } else {
-      ifelse(is.na(gap) | longest == 0, 1, gap / longest * params$scale)
-    }
-
+    # Convert arrow lengths from vector units to axis units
+    scaling <- arrow_scaling(
+      lapply(panels, `[[`, "gaps"), vapply(panels, `[[`, numeric(1), "longest"),
+      params$types, params$scale, params$scale_to
+    )
     data <- do.call(rbind, unname(Map(function(panel, factor) {
       panel$data$length <- panel$data$length * factor
       panel$data
-    }, panels, factor)))
+    }, panels, scaling$factor)))
+    params$units <- scaling$units
     ggproto_parent(Stat, self)$compute_layer(data, params, layout)
   },
 
-  compute_panel = function(data, scales, pivot = 0) {
+  compute_panel = function(data, scales, pivot = 0,
+                           types = c(x = "number", y = "number"), units = c(x = 1, y = 1)) {
     if (nrow(data) == 0) return(data)
 
-    # Compute arrow start and end positions, and apply scale transformations
+    # Apply scale transformations, except to axes that already use the scale's own numbers
+    transform <- lapply(c(x = "x", y = "y"), function(axis) axis_transform(scales[[axis]], types[[axis]]))
+
+    # Compute arrow start and end positions
     ratio <- ifelse(data$magnitude > 0, data$length / data$magnitude, 0)
-    dx <- data$u * ratio
-    dy <- data$v * ratio
-    data$xend <- scales$x$transform(data$x + (1 - pivot) * dx)
-    data$yend <- scales$y$transform(data$y + (1 - pivot) * dy)
-    data$x <- scales$x$transform(data$x - pivot * dx)
-    data$y <- scales$y$transform(data$y - pivot * dy)
+    dx <- data$u * ratio * units[["x"]]
+    dy <- data$v * ratio * units[["y"]]
+    data$xend <- transform$x(data$x + (1 - pivot) * dx)
+    data$yend <- transform$y(data$y + (1 - pivot) * dy)
+    data$x <- transform$x(data$x - pivot * dx)
+    data$y <- transform$y(data$y - pivot * dy)
     data
   }
 )

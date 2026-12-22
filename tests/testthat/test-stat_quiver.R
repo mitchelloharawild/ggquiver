@@ -294,3 +294,68 @@ test_that("arrows along an axis limit are kept", {
     expect_equal(sum(is.na(d$x)), 0)
   }
 })
+
+test_that("arrows on Date axes do not snap to whole days", {
+  library(ggplot2)
+  start <- as.Date("2024-01-01")
+  for (by in c(1, 7)) {
+    df <- expand.grid(x = start + by * 0:4, y = by * 0:3)
+    p <- ggplot(df, aes(x, y, u = 1, v = 0.5))
+    span <- by * c(1, 0.5) / sqrt(1.25)
+
+    d <- layer_data(p + geom_quiver())
+    expect_equal(d$x, as.numeric(df$x))
+    expect_equal(d$xend - d$x, rep(span[1], 20))
+    expect_equal(d$yend - d$y, rep(span[2], 20))
+    expect_equal(d$length, rep(by, 20))
+
+    d <- layer_data(p + geom_quiver(pivot = 0.5))
+    expect_equal(as.numeric(df$x) - d$x, rep(span[1] / 2, 20))
+    expect_equal(d$xend - as.numeric(df$x), rep(span[1] / 2, 20))
+  }
+
+  d <- layer_data(p + geom_quiver(scale_to = "data", scale = 0.5))
+  expect_equal(d$xend - d$x, rep(0.5, 20))
+
+  # Dates on the y axis, and on both axes
+  d <- layer_data(ggplot(df, aes(y, x, u = 0.5, v = 1)) + geom_quiver())
+  expect_equal(d$yend - d$y, rep(span[1], 20))
+  both <- expand.grid(x = start + 0:2, y = start + 0:2)
+  d <- layer_data(ggplot(both, aes(x, y, u = 3, v = 4)) + geom_quiver())
+  expect_equal(d$xend - d$x, rep(0.6, 9))
+  expect_equal(d$yend - d$y, rep(0.8, 9))
+})
+
+test_that("date-time gaps are measured in the unit that suits them", {
+  library(ggplot2)
+  start <- as.POSIXct("2024-01-01", tz = "UTC")
+  # The gap in seconds, and the unit it is measured in
+  gaps <- list(c(30, 1), c(600, 60), c(3600, 3600), c(6 * 3600, 3600), c(86400, 86400), c(7 * 86400, 86400))
+  for (gap in gaps) {
+    df <- expand.grid(x = start + gap[1] * 0:4, y = 0:3)
+    p <- ggplot(df, aes(x, y, u = 1, v = 0.5))
+    for (scale_to in c("auto", "spacing", "panel")) {
+      d <- layer_data(p + geom_quiver(scale_to = scale_to))
+      expect_equal(d$xend - d$x, rep(gap[2] / sqrt(1.25), 20), tolerance = 1e-6)
+      expect_equal(d$yend - d$y, rep(0.5 / sqrt(1.25), 20))
+      expect_equal(d$length, rep(1, 20))
+    }
+
+    d <- layer_data(p + geom_quiver(scale_to = "data"))
+    expect_equal(d$xend - d$x, rep(1, 20), tolerance = 1e-6)
+    expect_equal(d$yend - d$y, rep(0.5, 20))
+    d <- suppressWarnings(layer_data(p + geom_quiver(vecsize = 0)), classes = "lifecycle_warning_deprecated")
+    expect_equal(d$xend - d$x, rep(1, 20), tolerance = 1e-6)
+  }
+
+  # Seconds are used if the gaps are irregular
+  df <- expand.grid(x = start + 3600 * c(0, 1, 3, 7), y = 0:3)
+  d <- layer_data(ggplot(df, aes(x, y, u = 1, v = 0.5)) + geom_quiver())
+  expect_equal(d$xend - d$x, rep(1, 16), tolerance = 1e-6)
+
+  # Each axis has its own unit
+  df <- expand.grid(x = start + 3600 * 0:2, y = start + 86400 * 0:2)
+  d <- layer_data(ggplot(df, aes(x, y, u = 3, v = 4)) + geom_quiver())
+  expect_equal(d$xend - d$x, rep(0.6 * 3600, 9), tolerance = 1e-6)
+  expect_equal(d$yend - d$y, rep(0.8 * 86400, 9), tolerance = 1e-6)
+})
