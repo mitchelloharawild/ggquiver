@@ -1,5 +1,5 @@
 ## Test environments
-* local ubuntu 24.04 install, R 4.5.2
+* local KDE neon (ubuntu 24.04) install, R 4.6.2
 * ubuntu-latest (on GitHub actions), R-devel, R-release, R-oldrel-1, R-oldrel-2, R-oldrel-3, R-oldrel-4
 * macOS-latest (on GitHub actions), R-release
 * windows-latest (on GitHub actions), R-release, R-oldrel-4
@@ -11,4 +11,4 @@
 
 ## Revdep checks
 
-All reverse dependencies have been checked, none have changed to worse.
+The strong reverse dependency (CoSMoS) has been checked, and has not changed to worse.
