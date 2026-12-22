@@ -16,6 +16,7 @@ geom_quiver(
   scale = 1,
   scale_to = c("auto", "spacing", "panel", "data"),
   normalize = FALSE,
+  head_size = 5,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
@@ -108,6 +109,15 @@ to use \code{position_jitter()}, give the position as \code{"jitter"}.
 
 \item{normalize}{If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.}
 
+\item{head_size}{The length of the arrowheads, which is one of:
+\itemize{
+\item A number, as a multiple of the drawn line width. The default is \code{5}, so heads grow with the \code{linewidth} aesthetic.
+\item A \code{\link[grid]{unit}()} for a fixed size, such as \code{unit(2, "mm")}.
+\item \code{\link[ggplot2]{rel}()} for a proportion of each arrow's drawn length, such as \code{rel(0.3)}.
+\item A \code{function(length, linewidth)} returning the size of each head in millimetres. It is called with the drawn length and line width of each arrow, also in millimetres.
+}
+Heads sized with a number or \code{unit()} are at most half the length of their arrow, so that short arrows keep their shape. The sizes from \code{rel()} and functions are used as given. The stats also accept \code{head_size}.}
+
 \item{na.rm}{If \code{FALSE} (the default), removes missing values with a warning. If \code{TRUE} silently removes missing values.}
 
 \item{show.legend}{logical. Should this layer be included in the legends?
@@ -172,6 +182,13 @@ Displays the direction and length of vectors on a graph.
 \section{Scaling arrows across facets}{
 
 All panels of a faceted plot share one factor that converts the units of u and v into axis units, so vectors of 1 and 10 are drawn with lengths in the same ratio even if they are in different facets. The factor is measured in the units of the x and y axes, so panels with free scales can still show the same vector at different sizes. Use \code{scale_to = "panel"} to scale each panel separately.
+}
+
+\section{Arrowheads}{
+
+The style of the arrowheads is set with \code{arrow = \link[grid]{arrow}()}, which controls their angle, which ends they are drawn on, and whether they are closed. Use \code{arrow = NULL} to draw lines without heads. The size of the heads is set with \code{head_size}, and the \code{length} given to \code{arrow()} is not used.
+
+Sizes are calculated when the plot is drawn, so they suit the size of the plot. The default is the same as \code{head_size = function(length, linewidth) pmin(5 * linewidth, 0.5 * length)}. Functions can describe other rules, such as heads that are a proportion of the arrow's length but always between 1 and 4 mm: \code{function(length, linewidth) pmin(pmax(0.2 * length, 1), 4)}.
 }
 
 \section{Vector fields from functions}{

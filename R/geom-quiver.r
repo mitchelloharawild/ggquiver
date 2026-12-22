@@ -14,10 +14,23 @@
 #' \item{\code{"data"}}{draws u and v in the units of the x and y axes.}
 #' }
 #' @param normalize If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.
+#' @param head_size The length of the arrowheads, which is one of:
+#' \itemize{
+#' \item A number, as a multiple of the drawn line width. The default is \code{5}, so heads grow with the \code{linewidth} aesthetic.
+#' \item A \code{\link[grid]{unit}()} for a fixed size, such as \code{unit(2, "mm")}.
+#' \item \code{\link[ggplot2]{rel}()} for a proportion of each arrow's drawn length, such as \code{rel(0.3)}.
+#' \item A \code{function(length, linewidth)} returning the size of each head in millimetres. It is called with the drawn length and line width of each arrow, also in millimetres.
+#' }
+#' Heads sized with a number or \code{unit()} are at most half the length of their arrow, so that short arrows keep their shape. The sizes from \code{rel()} and functions are used as given. The stats also accept \code{head_size}.
 #' @param center,rescale,vecsize Deprecated, and replaced by other arguments. See the section on deprecated arguments.
 #'
 #' @section Scaling arrows across facets:
 #' All panels of a faceted plot share one factor that converts the units of u and v into axis units, so vectors of 1 and 10 are drawn with lengths in the same ratio even if they are in different facets. The factor is measured in the units of the x and y axes, so panels with free scales can still show the same vector at different sizes. Use \code{scale_to = "panel"} to scale each panel separately.
+#'
+#' @section Arrowheads:
+#' The style of the arrowheads is set with \code{arrow = \link[grid]{arrow}()}, which controls their angle, which ends they are drawn on, and whether they are closed. Use \code{arrow = NULL} to draw lines without heads. The size of the heads is set with \code{head_size}, and the \code{length} given to \code{arrow()} is not used.
+#'
+#' Sizes are calculated when the plot is drawn, so they suit the size of the plot. The default is the same as \code{head_size = function(length, linewidth) pmin(5 * linewidth, 0.5 * length)}. Functions can describe other rules, such as heads that are a proportion of the arrow's length but always between 1 and 4 mm: \code{function(length, linewidth) pmin(pmax(0.2 * length, 1), 4)}.
 #'
 #' @section Vector fields from functions:
 #' No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic scaling (\code{scale_to = "auto"}) detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the spiral example below.
@@ -68,6 +81,7 @@ geom_quiver <- function(mapping = NULL, data = NULL,
                         scale = 1,
                         scale_to = c("auto", "spacing", "panel", "data"),
                         normalize = FALSE,
+                        head_size = 5,
                         na.rm = FALSE,
                         show.legend = NA,
                         inherit.aes = TRUE,
@@ -99,6 +113,7 @@ geom_quiver <- function(mapping = NULL, data = NULL,
       scale = scale,
       scale_to = match.arg(scale_to),
       normalize = normalize,
+      head_size = head_size,
       ...
     ), deprecated)
   )
@@ -109,33 +124,34 @@ geom_quiver <- function(mapping = NULL, data = NULL,
 #' @export
 GeomQuiver <- ggproto(
   "GeomQuiver", ggplot2::GeomSegment,
+  setup_params = function(data, params) {
+    size <- params[["head_size"]]
+    valid <- is.null(size) || is.function(size) ||
+      (length(size) == 1 && (grid::is.unit(size) || (is.numeric(size) && is.finite(size) && size >= 0)))
+    if (!valid) {
+      cli::cli_abort("{.arg head_size} must be a single non-negative number, a {.fn unit}, {.fn rel}, or a {.code function(length, linewidth)}.", call = NULL)
+    }
+    params
+  },
   draw_key = function(data, params, size) {
-    # GeomSegment's draw_key already draws an arrowhead when an `arrow` is
-    # present in params, but (unlike draw_panel) it never sees draw_panel's
-    # default `arrow = grid::arrow()` unless the user set `arrow` explicitly
-    # in the layer call. Fill in the same default here so quiver legend keys
-    # look like arrows rather than plain lines.
+    # Draw the default arrow if `arrow` is not set in the layer
     if (!"arrow" %in% names(params)) {
       params$arrow <- grid::arrow()
     }
-    # The panel scales arrowhead length to each vector's length, but the key
-    # has no such reference: an arrow sized for a full-length panel vector
-    # (e.g. the default 0.25in) can dwarf the small legend key, especially
-    # for "closed" arrowheads. Cap the key's arrowhead at a fraction of the
-    # key size so it always reads as an arrow rather than a solid wedge.
+    # Limit the arrowhead to a proportion of the key's size
     if (!is.null(params$arrow)) {
-      max_length <- grid::unit(min(size) * 0.3, "mm")
-      if (grid::convertUnit(params$arrow$length, "mm", valueOnly = TRUE) >
-          grid::convertUnit(max_length, "mm", valueOnly = TRUE)) {
-        params$arrow$length <- max_length
-      }
+      head_size <- if (is.null(params[["head_size"]])) 5 else params[["head_size"]]
+      head <- arrowhead_length(head_size, min(size), data$linewidth)
+      params$arrow$length <- grid::unit(min(head, min(size) * 0.3), "mm")
     }
     ggplot2::GeomSegment$draw_key(data, params, size)
   },
   draw_panel = function(
     data, panel_params, coord,
     arrow = grid::arrow(),
-    lineend = "butt"
+    lineend = "butt",
+    head_size = 5,
+    na.rm = FALSE
   ) {
     # Arrow angles are only accurate for fixed-aspect coordinate systems.
     # Raise a console message if the angles are distorted by free aspect ratios.
@@ -160,24 +176,60 @@ GeomQuiver <- ggproto(
       }
     }
 
-    # Apply coordinate transformations to get proper arrow lengths
-    if(inherits(coord, "CoordMap")) {
-      # Workaround for CoordMap transform method not transforming xend and yend
-      t_data <- coord$transform(data[c("x", "y")], panel_params)
-      t_data[c("xend", "yend")] <- coord$transform(
-        `colnames<-`(data[c("xend", "yend")], c("x", "y")),
-        panel_params
-      )
-    } else {
-      t_data <- coord$transform(data, panel_params)
-    }
-    
-    arrow$length <- grid::unit(with(t_data, sqrt((x - xend) ^ 2 + (y - yend) ^ 2) * 0.5), "npc")
+    data <- ggplot2::remove_missing(
+      data, na.rm, c("x", "y", "xend", "yend", "linetype", "linewidth"),
+      name = "geom_quiver"
+    )
+    if (nrow(data) == 0) return(ggplot2::zeroGrob())
 
-    # Re-use segments to produce arrows
-    ggplot2::GeomSegment$draw_panel(
-      data, panel_params, coord,
-      arrow = arrow, lineend = lineend
+    # Arrowheads are sized when drawn, once the size of the panel is known
+    path <- data.frame(
+      x = c(rbind(data$x, data$xend)), y = c(rbind(data$y, data$yend)),
+      group = rep(seq_len(nrow(data)), each = 2)
+    )
+    grid::gTree(
+      draw = function(arrow) {
+        ggplot2::GeomSegment$draw_panel(data, panel_params, coord, arrow = arrow, lineend = lineend)
+      },
+      path = ggplot2::coord_munch(coord, path, panel_params),
+      linewidth = data$linewidth, arrow = arrow, head_size = head_size,
+      cl = "quiver_arrows"
     )
   }
 )
+
+#' @importFrom grid makeContent
+#' @export
+makeContent.quiver_arrows <- function(x) {
+  arrow <- x$arrow
+  if (!is.null(arrow)) {
+    # Measure the drawn length of each arrow
+    at_x <- grid::convertX(grid::unit(x$path$x, "native"), "mm", valueOnly = TRUE)
+    at_y <- grid::convertY(grid::unit(x$path$y, "native"), "mm", valueOnly = TRUE)
+    step <- c(0, sqrt(diff(at_x)^2 + diff(at_y)^2))
+    step[!duplicated(x$path$group)] <- 0
+    length <- unname(rowsum(step, x$path$group, na.rm = TRUE)[, 1])
+    arrow$length <- grid::unit(arrowhead_length(x$head_size, length, x$linewidth), "mm")
+  }
+  grid::setChildren(x, grid::gList(x$draw(arrow)))
+}
+
+# Arrowhead lengths in mm, from arrow lengths in mm and the linewidth aesthetic
+arrowhead_length <- function(head_size, length, linewidth) {
+  # A linewidth of 1 is drawn as .pt pixels, with 96 pixels per inch
+  linewidth <- linewidth * ggplot2::.pt / 96 * 25.4
+  if (is.function(head_size)) {
+    head <- head_size(length, linewidth)
+    if (!is.numeric(head) || !length(head) %in% c(1, length(length))) {
+      cli::cli_abort("{.arg head_size} must return a number for each arrow.", call = NULL)
+    }
+  } else if (grid::is.unit(head_size)) {
+    head <- pmin(grid::convertUnit(head_size, "mm", valueOnly = TRUE), 0.5 * length)
+  } else if (inherits(head_size, "rel")) {
+    head <- as.numeric(head_size) * length
+  } else {
+    head <- pmin(head_size * linewidth, 0.5 * length)
+  }
+  # Arrows without length have no direction for an arrowhead to show
+  ifelse(length > 0 & is.finite(head) & head > 0, head, 0)
+}

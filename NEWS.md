@@ -10,6 +10,22 @@
   `scale_to = "panel"` to restore the old behaviour for gridded data. Plots
   without facets are not affected by this change.
 
+## Changes to arrowheads
+
+* Arrowheads are now 5 times the line width, and at most half the length of the
+  arrow, which changes the appearance of existing plots. Previously they were
+  always half the length of the arrow, so long arrows had very large heads, and
+  sizes were incorrect in panels that weren't square. Use `head_size = rel(0.5)`
+  for heads that are always half the length of the arrow.
+* Added the `head_size` argument to `geom_quiver()`. It accepts a multiple of the
+  line width, a `unit()` for a fixed size, `rel()` for a proportion of the arrow's
+  length, or a `function(length, linewidth)` for any other rule.
+* Fixed arrowheads having the wrong size when other arrows in the layer were
+  removed for being outside the limits.
+* `arrow = NULL` now draws lines without arrowheads instead of giving an error,
+  and `na.rm = TRUE` now silences the warning about straight arrows that end
+  outside the limits.
+
 ## New features
 
 * Added the `scale`, `scale_to`, `pivot` and `normalize` arguments, which control
