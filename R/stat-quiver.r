@@ -79,7 +79,7 @@ axis_transform <- function(scale, type) {
 #' ggproto classes for quiver plots
 #'
 #' @description
-#' \code{StatQuiver} calculates arrows for \code{\link{geom_quiver}()} and \code{\link{stat_quiver}()}, and \code{GeomQuiver} draws them. Extend \code{StatQuiver} to draw vectors from another source, such as a model fitted to the data.
+#' \code{StatQuiver} calculates arrows for \code{\link{geom_quiver}()} and \code{\link{stat_quiver}()}, \code{StatQuiverFunction} does so for \code{\link{stat_quiver_function}()}, and \code{GeomQuiver} draws them. Extend \code{StatQuiver} to draw vectors from another source, such as a model fitted to the data.
 #'
 #' @section Adding new sources of vectors:
 #' Create a \code{\link[ggplot2]{ggproto}()} object that inherits from \code{StatQuiver}, override its \code{source()} method, and use it with \code{geom_quiver(stat = )}. Grid estimation, scaling, curves and axis transformations then work as usual.
@@ -350,5 +350,180 @@ StatQuiver <- ggplot2::ggproto(
     data <- data[order(data$group), ]
     rownames(data) <- NULL
     data
+  }
+)
+
+#' Quiver plots of functions
+#'
+#' @description
+#' Draws the vector field of a \code{function(x, y)}, such as a system of differential equations or the predictions of a model. The function is evaluated on a grid of positions in each panel, so no data is needed. To evaluate a function at the positions in a dataset, use the \code{field} argument of \code{\link{geom_quiver}()}.
+#'
+#' @inheritParams geom_quiver
+#' @param fun A function giving the vector at any position. It is called as \code{fun(x, y)} with vectors of positions, which are always numbers, and must return a list or data frame containing \code{u} and \code{v}, each with a value for every position or a single value. Missing or infinite values mean that there is no vector at that position.
+#' @param xlim,ylim Two numbers giving the range of x and y positions to evaluate \code{fun} over, in either order. They can also be dates or date-times if the axis has a date or date-time scale, from another layer or \code{\link[ggplot2]{scale_x_date}()}. \code{NULL} (the default) uses the range of each panel's axis, from the other layers or the limits of the scales.
+#' @param grid_dim The number of points along each axis of the grid, as one number for both axes or two for the x and y axes, such as \code{grid_dim = c(20, 10)}. A single point along an axis is placed at the lower limit.
+#' @param args A list of additional arguments passed to \code{fun}.
+#' @param curve If \code{FALSE} (the default), arrows are straight. If \code{TRUE}, arrows follow \code{fun} from each point.
+#' @param ... Other arguments passed on to \code{\link[ggplot2]{layer}()}, such as \code{head_size}, \code{arrow} or a fixed aesthetic like \code{colour = "red"}.
+#'
+#' @details
+#' Arrows are scaled to fit the gaps between points, whatever the value of \code{grid_dim}. On transformed axes the points are evenly spaced as drawn, and \code{fun} is given values on the original scale. The gaps between those values are irregular, so \code{scale_to = "auto"} then draws u and v in the units of the axes.
+#'
+#' Arrows that cross the limits of a scale are removed with a warning, which includes many of the arrows that start on its limits. Prefer the \code{xlim} and \code{ylim} arguments to \code{\link[ggplot2]{xlim}()} and \code{\link[ggplot2]{ylim}()}, because the axes then expand to fit every arrow.
+#'
+#' Mapped aesthetics are only used if they have a single value within every panel, or are calculated with \code{\link[ggplot2]{after_stat}()}. The computed variables are the same as for \code{\link{stat_quiver}()}.
+#'
+#' @seealso \code{\link{geom_quiver}()} for vectors in a dataset, and for details of arrow scaling, arrowheads and curved arrows.
+#'
+#' @examples
+#' library(ggplot2)
+#' spiral <- function(x, y) list(u = -y - 0.3 * x, v = x - 0.3 * y)
+#' ggplot() +
+#'   stat_quiver_function(fun = spiral, xlim = c(-2, 2), ylim = c(-2, 2), grid_dim = 11) +
+#'   coord_equal()
+#'
+#' # Curved arrows that follow the function
+#' ggplot() +
+#'   stat_quiver_function(fun = spiral, xlim = c(-2, 2), ylim = c(-2, 2), grid_dim = 6, curve = TRUE) +
+#'   coord_equal()
+#'
+#' # Additional arguments of the function
+#' pendulum <- function(angle, velocity, damping) {
+#'   list(u = velocity, v = -sin(angle) - damping * velocity)
+#' }
+#' ggplot() +
+#'   stat_quiver_function(
+#'     fun = pendulum, args = list(damping = 0.2),
+#'     xlim = c(-pi, pi), ylim = c(-2, 2), grid_dim = c(15, 10)
+#'   ) +
+#'   coord_equal()
+#'
+#' @export
+stat_quiver_function <- function(mapping = NULL, data = NULL,
+                                 geom = "quiver", position = "identity",
+                                 fun,
+                                 xlim = NULL,
+                                 ylim = NULL,
+                                 grid_dim = 15,
+                                 args = list(),
+                                 curve = FALSE,
+                                 pivot = 0,
+                                 scale = 1,
+                                 scale_to = c("auto", "spacing", "panel", "data"),
+                                 normalize = FALSE,
+                                 vertices = 30,
+                                 na.rm = FALSE,
+                                 show.legend = NA,
+                                 inherit.aes = TRUE,
+                                 ...) {
+  # Use a single row if the plot has no data
+  if (is.null(data)) {
+    data <- function(data) {
+      if (length(data) == 0 || nrow(data) == 0) data.frame(group = 1) else data
+    }
+  }
+  ggplot2::layer(
+    data = data,
+    mapping = mapping,
+    stat = StatQuiverFunction,
+    geom = geom,
+    position = position,
+    show.legend = show.legend,
+    inherit.aes = inherit.aes,
+    params = list(
+      na.rm = na.rm,
+      fun = fun,
+      xlim = xlim,
+      ylim = ylim,
+      grid_dim = grid_dim,
+      args = args,
+      curve = curve,
+      pivot = pivot,
+      scale = scale,
+      scale_to = match.arg(scale_to),
+      normalize = normalize,
+      vertices = vertices,
+      ...
+    )
+  )
+}
+
+#' @rdname ggquiver-ggproto
+#'
+#' @export
+StatQuiverFunction <- ggplot2::ggproto(
+  "StatQuiverFunction", StatQuiver,
+  required_aes = character(),
+  extra_params = c(StatQuiver$extra_params, "fun", "xlim", "ylim", "args"),
+
+  setup_params = function(self, data, params) {
+    if (!is.null(params[["field"]])) {
+      cli::cli_abort("{.fn stat_quiver_function} uses {.arg fun} in place of {.arg field}.", call = NULL)
+    }
+    for (arg in c("center", "rescale", "vecsize")) {
+      if (!is.null(params[[arg]])) {
+        cli::cli_abort("{.fn stat_quiver_function} does not support the deprecated argument {.arg {arg}}.", call = NULL)
+      }
+    }
+    if (!is.function(params[["fun"]])) {
+      cli::cli_abort("{.arg fun} must be a {.code function(x, y)} returning {.field u} and {.field v}.", call = NULL)
+    }
+    if (is.null(params[["grid_dim"]])) {
+      cli::cli_abort("{.arg grid_dim} must be one or two whole numbers, 1 or larger.", call = NULL)
+    }
+    for (arg in c("xlim", "ylim")) {
+      limits <- params[[arg]]
+      valid <- is.numeric(limits) || inherits(limits, c("Date", "POSIXct"))
+      if (!is.null(limits) && !(valid && length(limits) == 2 && all(is.finite(limits)))) {
+        cli::cli_abort("{.arg {arg}} must be two finite numbers, dates or date-times, or {.code NULL}.", call = NULL)
+      }
+    }
+    ggproto_parent(StatQuiver, self)$setup_params(data, params)
+  },
+
+  # Keep one row per panel, with the aesthetics that have a single value in every panel
+  setup_data = function(self, data, params) {
+    panels <- !duplicated(data$PANEL)
+    aesthetics <- setdiff(names(data), c("x", "y", "xend", "yend", "PANEL", self$dropped_aes))
+    constant <- vapply(aesthetics, function(aes) {
+      nrow(unique(data[c("PANEL", aes)])) == sum(panels)
+    }, logical(1))
+    data[panels, c("PANEL", aesthetics[constant]), drop = FALSE]
+  },
+
+  # The range of positions to draw a grid over, and the function to evaluate on it
+  source = function(self, data, scales, params) {
+    limits <- lapply(c(x = "x", y = "y"), function(axis) {
+      scale <- scales[[axis]]
+      type <- params$types[[axis]]
+      arg <- paste0(axis, "lim")
+      limits <- params[[arg]]
+      if (is.null(limits)) {
+        if (is.null(scale) || scale$is_empty()) {
+          cli::cli_abort(c(
+            "{.fn stat_quiver_function} needs to know the range of {.field {axis}} to draw arrows over.",
+            "i" = "Set {.arg xlim} and {.arg ylim}, or add a layer with data."
+          ), call = NULL)
+        }
+        limits <- scale$dimension()
+      } else if (is.object(limits) && !type %in% c("Date", "POSIXct")) {
+        cli::cli_abort(c(
+          "{.arg {arg}} can only be dates or date-times if {.field {axis}} has a date or date-time scale.",
+          "i" = "Add {.fn scale_{axis}_date} or {.fn scale_{axis}_datetime}, or a layer with dates or date-times."
+        ), call = NULL)
+      } else if (type != "other" && !is.null(scale)) {
+        if (type != "number" && !is.object(limits)) limits <- time_classes[[type]](limits)
+        limits <- suppressWarnings(scale$transform(limits))
+        if (!all(is.finite(limits))) {
+          cli::cli_abort("{.arg {arg}} must be within the values allowed by the {.field {axis}} scale's transformation.", call = NULL)
+        }
+      }
+      if (!is.null(scale) && type != "other") limits <- scale$get_transformation()$inverse(limits)
+      as.numeric(limits)
+    })
+    rows <- data.frame(limits)
+    rows[names(data)] <- data[1, ]
+    fun <- function(x, y) do.call(params[["fun"]], c(list(x, y), params[["args"]]))
+    list(data = rows, field = field_check(fun, "fun"))
   }
 )

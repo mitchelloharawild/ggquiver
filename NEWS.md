@@ -32,13 +32,16 @@
   `curve = TRUE`, arrows on gridded data follow the vector field instead of
   being drawn straight, and are as long as the matching straight arrows.
   `vertices` sets the number of points drawn along each curve.
+* Added `stat_quiver_function()`, which draws the vector field of a
+  `function(x, y)` without any data. It draws a grid of arrows over `xlim` and
+  `ylim`, or over the range of the other layers.
 * Added the `field` argument to `geom_quiver()` and `stat_quiver()`, a
   `function(x, y)` returning `u` and `v`. The `u` and `v` aesthetics are optional
   when it is given, and curved arrows follow it from any position, including
   scattered data.
 * Added the `turn` aesthetic, the turn rate of each vector in radians per unit of
   time. With `curve = TRUE`, these arrows are drawn as circular arcs.
-* Added the `grid_dim` argument to `stat_quiver()`,
+* Added the `grid_dim` argument to `stat_quiver()` and `stat_quiver_function()`,
   the number of grid points along each axis, such as `grid_dim = 7` or
   `grid_dim = c(20, 10)`. `stat_quiver()` interpolates gridded data to estimate
   vectors at these points, and arrows are scaled to fit the new grid. It can also

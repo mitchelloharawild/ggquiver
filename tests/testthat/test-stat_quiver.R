@@ -896,6 +896,148 @@ test_that("field is only used by straight arrows without u and v", {
   expect_error(layer_data(p + geom_quiver(field = broken, curve = TRUE)), "not used")
 })
 
+test_that("functions need no data", {
+  library(ggplot2)
+  f <- function(x, y, k = 1) list(u = -k * y, v = x)
+  p <- ggplot() + xlim(-3, 3) + ylim(-3, 3)
+  d <- layer_data(p + stat_quiver_function(fun = f, grid_dim = 5, args = list(k = 2), curve = TRUE))
+  expect_equal(length(unique(d$group)), 25)
+  tail <- d[!duplicated(d$group), ]
+  expect_equal(tail$magnitude, sqrt(4 * tail$y^2 + tail$x^2))
+
+  # The limits can be given to the layer, and the axes expand to fit every arrow
+  for (curve in c(FALSE, TRUE)) {
+    p <- ggplot() + stat_quiver_function(fun = f, xlim = c(-3, 3), ylim = c(2, 0), curve = curve)
+    expect_no_warning(d <- layer_data(p))
+    expect_false(anyNA(d[c("x", "y")]))
+    start <- if (curve) curve_tail(d) else d
+    expect_equal(sort(unique(start$x)), seq(-3, 3, length.out = 15))
+    expect_equal(sort(unique(start$y)), seq(0, 2, length.out = 15))
+    expect_gt(max(layer_scales(p)$y$range$range), 2)
+  }
+})
+
+test_that("functions are the same as fields on a grid", {
+  library(ggplot2)
+  grid <- expand.grid(x = seq(-3, 3, length.out = 7), y = seq(-3, 3, length.out = 7))
+  for (args in list(list(), list(curve = TRUE), list(curve = TRUE, pivot = 0.5, normalize = TRUE, scale = 2))) {
+    a <- layer_data(ggplot() + do.call(stat_quiver_function, c(list(fun = spin, xlim = c(-3, 3), ylim = c(-3, 3), grid_dim = 7), args)))
+    b <- layer_data(ggplot(grid, aes(x, y)) + do.call(geom_quiver, c(list(field = spin), args)))
+    expect_equal(a[names(b)], b)
+  }
+})
+
+test_that("functions have an exact number of arrows", {
+  library(ggplot2)
+  for (n in c(1, 2, 7, 16)) {
+    d <- layer_data(ggplot() + stat_quiver_function(fun = spin, xlim = c(1, 3), ylim = c(1, 3), grid_dim = n))
+    expect_equal(nrow(d), n^2)
+    expect_equal(c(d$x[1], d$y[1]), c(1, 1))
+  }
+  # Positions are not repeated if the range is a single value
+  p <- ggplot(data.frame(x = 1, y = 1:3), aes(x, y)) + geom_point()
+  d <- layer_data(ggplot() + stat_quiver_function(fun = spin, xlim = c(0, 1), ylim = c(0, 1), grid_dim = c(4, 2)))
+  expect_equal(c(length(unique(d$x)), length(unique(d$y))), c(4, 2))
+  expect_equal(nrow(layer_data(p + stat_quiver_function(fun = spin, grid_dim = 5), 2)), 5)
+})
+
+test_that("functions draw the same grid when limits are in either order", {
+  library(ggplot2)
+  draw <- function(xlim, ...) layer_data(ggplot() + stat_quiver_function(fun = spin, xlim = xlim, ylim = c(0, 1), ...))
+  expect_equal(draw(c(3, 1), grid_dim = 4), draw(c(1, 3), grid_dim = 4))
+  expect_equal(draw(c(3, 1), grid_dim = c(1, 2))$x, c(1, 1))
+})
+
+test_that("functions work with discrete axes", {
+  library(ggplot2)
+  p <- ggplot(data.frame(x = c("a", "b", "c"), y = 1:3), aes(x, y)) + geom_point()
+  d <- layer_data(p + stat_quiver_function(fun = function(x, y) list(u = 0.1, v = x), grid_dim = 3), 2)
+  expect_equal(as.numeric(d$x), rep(1:3, 3))
+  expect_equal(d$v, rep(1:3, 3))
+})
+
+test_that("functions cover the data in each panel", {
+  library(ggplot2)
+  p <- ggplot(vortex, aes(x, y)) + geom_point() + stat_quiver_function(fun = spin, grid_dim = 5)
+  expect_equal(range(layer_data(p, 2)$x), c(-3, 3))
+  expect_no_warning(suppressMessages(ggplotGrob(p)))
+
+  # Inherited aesthetics do not repeat or remove arrows
+  p <- ggplot(mpg, aes(displ, hwy, colour = class, group = drv, u = 1, v = 1, turn = 2, label = model)) + geom_point()
+  layer <- stat_quiver_function(fun = function(x, y) list(u = 0.1, v = x), grid_dim = 4)
+  expect_no_warning(d <- layer_data(p + layer, 2))
+  expect_equal(nrow(d), 16)
+  for (scales in c("fixed", "free")) {
+    expect_no_warning(d <- layer_data(p + layer + facet_wrap(~class, scales = scales), 2))
+    expect_equal(as.numeric(table(d$PANEL)), rep(16, 7))
+    expect_length(unique(d$colour), 7)
+    range <- if (scales == "free") range(mpg$displ[mpg$class == "2seater"]) else range(mpg$displ)
+    expect_equal(range(d$x[d$PANEL == 1]), range)
+  }
+
+  # Aesthetics that vary within any panel are left out
+  expect_no_warning(d <- layer_data(p + layer + facet_wrap(~drv), 2))
+  expect_length(unique(d$colour), 1)
+
+  # Aesthetics can be set for the layer
+  p <- ggplot() + stat_quiver_function(aes(linetype = "a", colour = after_stat(magnitude)), fun = spin, xlim = c(0, 1), ylim = c(0, 1), grid_dim = 3)
+  expect_length(unique(layer_data(p)$colour), 6)
+})
+
+test_that("functions use the original scale of transformed axes", {
+  library(ggplot2)
+  at <- NULL
+  f <- function(x, y) {
+    at <<- unique(x)
+    list(u = 0, v = 1)
+  }
+  layer <- stat_quiver_function(fun = f, xlim = c(1, 100), ylim = c(0, 1), grid_dim = 3)
+  d <- layer_data(ggplot() + layer + scale_x_log10())
+  expect_equal(at, c(1, 10, 100))
+  expect_equal(unique(d$x), 0:2)
+  d <- layer_data(ggplot() + layer + scale_x_reverse())
+  expect_equal(sort(at), c(1, 50.5, 100))
+  expect_equal(unique(d$x), -at)
+
+  # Limits from the scale
+  layer <- stat_quiver_function(fun = f, ylim = c(0, 1), grid_dim = 3)
+  layer_data(ggplot() + layer + scale_x_log10(limits = c(1, 100)))
+  expect_equal(at, c(1, 10, 100))
+})
+
+test_that("curved arrows follow functions outside the limits", {
+  library(ggplot2)
+  d <- layer_data(ggplot() + stat_quiver_function(fun = spin, xlim = c(-3, 3), ylim = c(-3, 3), grid_dim = 7, curve = TRUE, scale = 3))
+  radius <- sqrt(d$x^2 + d$y^2)
+  expect_equal(radius, ave(radius, d$group, FUN = function(r) r[1]), tolerance = 1e-5)
+  expect_gt(max(d$y), 3)
+})
+
+test_that("invalid functions and limits are errors", {
+  library(ggplot2)
+  p <- function(..., xlim = c(0, 1), ylim = c(0, 1)) {
+    ggplotGrob(ggplot() + stat_quiver_function(..., xlim = xlim, ylim = ylim))
+  }
+  expect_error(p(), "fun")
+  expect_error(p(fun = "spin"), "fun.*must be a")
+  expect_error(p(fun = function(x, y) x), "fun.*must return a list")
+  expect_error(p(fun = function(x, y) list(u = 1:2, v = 1)), "fun.*must return one value")
+  expect_error(p(fun = spin, field = spin), "in place of")
+  expect_error(p(fun = spin, grid_dim = NULL), "must be one or two whole numbers")
+  expect_error(p(fun = spin, grid_dim = 0), "must be one or two whole numbers")
+  for (limits in list(1, c(0, NA), c(0, Inf), 1:3, c("a", "b"))) {
+    expect_error(p(fun = spin, xlim = limits), "xlim.*must be two finite numbers")
+    expect_error(p(fun = spin, ylim = limits), "ylim.*must be two finite numbers")
+  }
+  expect_error(p(fun = spin, xlim = NULL), "range of x")
+  expect_error(p(fun = spin, ylim = NULL), "range of y")
+  expect_error(ggplotGrob(ggplot() + scale_x_continuous() + stat_quiver_function(fun = spin)), "range of x")
+  expect_error(
+    ggplotGrob(ggplot() + scale_x_log10() + stat_quiver_function(fun = spin, xlim = c(0, 1), ylim = c(0, 1))),
+    "xlim.*transformation"
+  )
+})
+
 test_that("arrows on Date axes do not snap to whole days", {
   library(ggplot2)
   start <- as.Date("2024-01-01")
@@ -1067,6 +1209,68 @@ test_that("arrows can be drawn on discrete axes", {
   expect_equal(as.numeric(d$x[last]), rep(c(1, 2, 3), 4) + 0.6)
 })
 
+test_that("functions work with date and date-time axes", {
+  library(ggplot2)
+  dates <- data.frame(x = as.Date("2024-01-01") + c(0, 10), y = c(0, 10))
+  limits <- as.numeric(dates$x)
+  seen <- NULL
+  fun <- function(x, y) {
+    seen <<- range(x)
+    list(u = 1, v = 0)
+  }
+
+  # The range of another layer, and limits as dates or numbers
+  p <- ggplot(dates, aes(x, y)) + geom_point()
+  for (arrows in list(
+    stat_quiver_function(fun = fun, grid_dim = 5),
+    stat_quiver_function(fun = fun, grid_dim = 5, xlim = dates$x),
+    stat_quiver_function(fun = fun, grid_dim = 5, xlim = limits)
+  )) {
+    d <- layer_data(p + arrows, 2)
+    expect_equal(seen, limits)
+    expect_equal(unique(d$x), limits[1] + 2.5 * 0:4)
+    expect_equal(d$xend - d$x, rep(2.5, 25))
+  }
+  d <- layer_data(p + stat_quiver_function(fun = fun, grid_dim = 5, curve = TRUE), 2)
+  expect_equal(max(d$x), limits[2] + 2.5)
+
+  # The scale can be set without a layer
+  d <- layer_data(ggplot() + scale_x_date() +
+    stat_quiver_function(fun = fun, grid_dim = 5, xlim = dates$x, ylim = c(0, 10)))
+  expect_equal(unique(d$x), limits[1] + 2.5 * 0:4)
+
+  times <- as.POSIXct("2024-01-01", tz = "UTC") + 3600 * c(0, 4)
+  d <- layer_data(ggplot() + scale_x_datetime() +
+    stat_quiver_function(fun = fun, grid_dim = 5, xlim = times, ylim = c(0, 4)))
+  expect_equal(seen, as.numeric(times))
+  expect_equal(d$xend - d$x, rep(3600, 25), tolerance = 1e-6)
+
+  # Dates need a matching scale
+  invalid <- stat_quiver_function(fun = fun, xlim = dates$x, ylim = c(0, 10))
+  expect_error(layer_data(ggplot() + invalid), "scale_x_date")
+  expect_error(layer_data(ggplot(data.frame(x = 1:2, y = 1:2), aes(x, y)) + geom_point() + invalid, 2), "scale_x_date")
+  expect_error(layer_data(ggplot(data.frame(x = c("a", "b"), y = 1:2), aes(x, y)) + geom_point() + invalid, 2), "scale_x_date")
+  expect_error(layer_data(p + stat_quiver_function(fun = fun, xlim = as.Date(c("2024-01-01", NA))), 2), "xlim")
+})
+
+test_that("even gaps on a rounding boundary are recognised as a grid", {
+  library(ggplot2)
+  at <- seq(-0.9, 0.9, length.out = 9)
+  df <- expand.grid(x = at, y = at)
+  d <- layer_data(ggplot(df, aes(x, y, u = 1, v = 0)) + geom_quiver())
+  expect_equal(d$xend - d$x, rep(0.225, 81))
+
+  d <- layer_data(ggplot() + stat_quiver_function(
+    fun = function(x, y) list(u = 1, v = 0), xlim = c(-0.9, 0.9), ylim = c(-0.9, 0.9), grid_dim = 9
+  ))
+  expect_equal(d$xend - d$x, rep(0.225, 81))
+
+  # Irregular gaps are still drawn in the units of the axes
+  df <- expand.grid(x = c(0, 0.225, 0.46), y = c(0, 0.225, 0.45))
+  d <- layer_data(ggplot(df, aes(x, y, u = 1, v = 0)) + geom_quiver())
+  expect_equal(d$xend - d$x, rep(1, 9))
+})
+
 test_that("reversed time axes keep the direction of arrows", {
   library(ggplot2)
   grid <- expand.grid(i = 0:4, y = 0:4)
@@ -1085,5 +1289,14 @@ test_that("reversed time axes keep the direction of arrows", {
       expect_equal(as.numeric(reversed$x), -as.numeric(forward$x))
       if (!curve) expect_equal(as.numeric(reversed$xend), -as.numeric(forward$xend))
     }
+  }
+})
+
+test_that("stat_quiver_function does not accept deprecated arguments", {
+  library(ggplot2)
+  fun <- function(x, y) list(u = 1, v = 0)
+  for (args in list(list(center = TRUE), list(rescale = TRUE), list(vecsize = 2))) {
+    layer <- do.call(stat_quiver_function, c(list(fun = fun, xlim = 0:1, ylim = 0:1), args))
+    expect_error(layer_data(ggplot() + layer), names(args))
   }
 })

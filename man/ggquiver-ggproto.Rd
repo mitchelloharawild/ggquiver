@@ -4,14 +4,17 @@
 \alias{GeomQuiver}
 \alias{ggquiver-ggproto}
 \alias{StatQuiver}
+\alias{StatQuiverFunction}
 \title{ggproto classes for quiver plots}
 \usage{
 GeomQuiver
 
 StatQuiver
+
+StatQuiverFunction
 }
 \description{
-\code{StatQuiver} calculates arrows for \code{\link{geom_quiver}()} and \code{\link{stat_quiver}()}, and \code{GeomQuiver} draws them. Extend \code{StatQuiver} to draw vectors from another source, such as a model fitted to the data.
+\code{StatQuiver} calculates arrows for \code{\link{geom_quiver}()} and \code{\link{stat_quiver}()}, \code{StatQuiverFunction} does so for \code{\link{stat_quiver_function}()}, and \code{GeomQuiver} draws them. Extend \code{StatQuiver} to draw vectors from another source, such as a model fitted to the data.
 }
 \section{Adding new sources of vectors}{
 

@@ -180,7 +180,7 @@ give the geom as \code{"point"}.
 \item{grid_dim}{The number of points along each axis of a new grid to estimate vectors on, as one number for both axes or two for the x and y axes, such as \code{grid_dim = c(20, 10)}. \code{NULL} (the default) draws an arrow for every row of the data. This is an argument of the stat, and can also be given to \code{geom_quiver()}. See the section on estimating a grid.}
 }
 \description{
-Displays vectors in a dataset as arrows, showing their direction and length. Arrows can be straight, or curve along the vector field.
+Displays vectors in a dataset as arrows, showing their direction and length. Arrows can be straight, or curve along the vector field. Use \code{\link{stat_quiver_function}()} to draw the vector field of a function without data.
 }
 \section{Arrow length and scaling}{
 
@@ -334,5 +334,5 @@ ggplot(turns, aes(x, y, u = u, v = v, turn = turn)) +
 
 }
 \seealso{
-\code{\link{StatQuiver}} for adding new sources of vectors.
+\code{\link{stat_quiver_function}()} for vector fields without data, and \code{\link{StatQuiver}} for adding new sources of vectors.
 }

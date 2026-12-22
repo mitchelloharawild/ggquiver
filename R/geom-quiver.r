@@ -1,7 +1,7 @@
 #' Quiver plots for ggplot2
 #'
 #' @description
-#' Displays vectors in a dataset as arrows, showing their direction and length. Arrows can be straight, or curve along the vector field.
+#' Displays vectors in a dataset as arrows, showing their direction and length. Arrows can be straight, or curve along the vector field. Use \code{\link{stat_quiver_function}()} to draw the vector field of a function without data.
 #'
 #' @inheritParams ggplot2::layer
 #' @param curve If \code{FALSE} (the default), arrows are straight. If \code{TRUE}, arrows follow the vector field from each point. This needs gridded data, \code{field}, or the \code{turn} aesthetic. See the section on curved arrows.
@@ -95,7 +95,7 @@
 #' }
 #' \code{rescale = TRUE} standardises u and v with \code{\link[base]{scale}()}, which changes the direction of the arrows. \code{normalize = TRUE} gives arrows of equal length that keep their direction.
 #'
-#' @seealso \code{\link{StatQuiver}} for adding new sources of vectors.
+#' @seealso \code{\link{stat_quiver_function}()} for vector fields without data, and \code{\link{StatQuiver}} for adding new sources of vectors.
 #'
 #' @examples
 #' library(ggplot2)

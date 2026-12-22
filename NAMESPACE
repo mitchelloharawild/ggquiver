@@ -3,8 +3,10 @@
 S3method(makeContent,quiver_arrows)
 export(GeomQuiver)
 export(StatQuiver)
+export(StatQuiverFunction)
 export(geom_quiver)
 export(stat_quiver)
+export(stat_quiver_function)
 import(ggplot2)
 importFrom(cli,
   cli_inform,

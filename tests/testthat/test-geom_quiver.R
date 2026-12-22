@@ -268,6 +268,18 @@ test_that("GeomQuiver draws segments if either end position is given", {
   expect_equal(as.numeric(grob$x0), as.numeric(grob$x1))
 })
 
+test_that("Function quiver plots can be created without data", {
+  library(ggplot2)
+  p <- ggplot() +
+    stat_quiver_function(
+      aes(colour = after_stat(magnitude)),
+      fun = function(x, y, k) list(u = y, v = -k * sin(x)), args = list(k = 2),
+      xlim = c(-3, 3), ylim = c(-2, 2), grid_dim = 9, curve = TRUE, pivot = 0.5
+    ) +
+    coord_equal()
+  vdiffr::expect_doppelganger("Function quiver plot", p)
+})
+
 test_that("Arrowheads are sized with head_size", {
   library(ggplot2)
   # Arrows are 0, 25, 50 and 100 mm long in a 100 mm panel
