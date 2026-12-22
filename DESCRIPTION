@@ -10,7 +10,8 @@ Depends:
 Imports:
     cli,
     ggplot2 (>= 3.5.0),
-    grid
+    grid,
+    lifecycle
 Suggests: 
     maps,
     sf,

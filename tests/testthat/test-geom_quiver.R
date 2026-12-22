@@ -10,19 +10,21 @@ test_that("Simple trig quiver plot", {
     geom_quiver()
   vdiffr::expect_doppelganger("basic quiver plot", p1)
 
-  p2 <- plotdata |>
-    ggplot(aes(x = x, y = y, u = u, v = v)) +
-    geom_quiver(rescale = TRUE)
+  lifecycle::expect_deprecated(
+    p2 <- plotdata |>
+      ggplot(aes(x = x, y = y, u = u, v = v)) +
+      geom_quiver(rescale = TRUE)
+  )
   vdiffr::expect_doppelganger("quiver plot with rescale", p2)
 
   p3 <- plotdata |>
     ggplot(aes(x = x, y = y, u = u, v = v)) +
-    geom_quiver(center = TRUE)
+    geom_quiver(pivot = 0.5)
   vdiffr::expect_doppelganger("quiver plot with center", p3)
 
   p4 <- plotdata |>
     ggplot(aes(x = x, y = y, u = u, v = v)) +
-    geom_quiver(vecsize = 0)
+    geom_quiver(scale_to = "data")
   vdiffr::expect_doppelganger("quiver plot with vecsize 0", p4)
 
   set.seed(123)

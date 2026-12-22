@@ -55,7 +55,7 @@ expand.grid(x=seq(0,pi,pi/12), y=seq(0,pi,pi/12)) |>
   geom_quiver()
 ```
 
-The *ggplot2* example for seal movements is easily reproduced, with appropriately scaled arrowhead sizes. Here, the vecsize is set to zero to not resize the vectors.
+The *ggplot2* example for seal movements is easily reproduced, with appropriately scaled arrowhead sizes. Here, `scale_to = "data"` is used to not resize the vectors.
 
 ```{r sealplot}
 library(maps)
@@ -64,7 +64,7 @@ world <- sf::st_as_sf(map('world', plot = FALSE, fill = TRUE))
 ggplot(seals) + 
   geom_quiver(
     aes(x=long, y=lat, u=delta_long, v=delta_lat),
-    vecsize=0
+    scale_to = "data"
   ) + 
   geom_sf(data = world) +
   coord_sf(xlim = c(-173.8, -117.8), ylim = c(28.7, 50.7), expand = FALSE) + 
@@ -78,7 +78,7 @@ Quiver plot arrows can be centered about x and y coordinates, which is useful wh
 ggplot(seals) + 
   geom_quiver(
     aes(x=long, y=lat, u=delta_long, v=delta_lat),
-    vecsize=0, center = TRUE
+    scale_to = "data", pivot = 0.5
   ) + 
   geom_sf(data = world) +
   coord_sf(xlim = c(-173.8, -117.8), ylim = c(28.7, 50.7), expand = FALSE) + 
@@ -91,7 +91,7 @@ The arrows can be customised using the `arrow` parameter from `grid::arrow()`. F
 ggplot(seals) + 
   geom_quiver(
     aes(x=long, y=lat, u=delta_long, v=delta_lat),
-    vecsize=0, center = TRUE,
+    scale_to = "data", pivot = 0.5,
     arrow = arrow(type = "closed")
   ) + 
   geom_sf(data = world) +

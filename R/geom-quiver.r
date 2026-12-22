@@ -4,12 +4,32 @@
 #' Displays the direction and length of vectors on a graph.
 #'
 #' @inheritParams ggplot2::layer
-#' @param center If \code{FALSE} (the default), the vector lines will start at the specified x and y. If \code{TRUE}, the arrows will be centered about x and y.
-#' @param rescale If \code{FALSE} (the default), the vectors will not be rescaled. If \code{TRUE}, the vectors given by (u, v) will be rescaled using the \code{scale} function.
-#' @param vecsize By default (NULL), vectors sizing is automatically determined. If a grid can be identified, they will be scaled to the grid, if not, the vectors will not be scaled. By specifying a numeric input here, the length of all arrows can be adjusted. Setting vecsize to zero will prevent scaling the arrows.
+#' @param pivot The part of the arrow placed on the x and y position, as a proportion of its length: \code{0} (the default) for the tail, \code{0.5} for the middle, and \code{1} for the tip.
+#' @param scale A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length.
+#' @param scale_to What the arrows are scaled to when \code{scale = 1}:
+#' \describe{
+#' \item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions are regularly spaced along each axis, and \code{"data"} otherwise.}
+#' \item{\code{"spacing"}}{makes the longest arrow as long as the smallest gap between x or y positions.}
+#' \item{\code{"data"}}{draws u and v in the units of the x and y axes.}
+#' }
+#' @param normalize If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.
+#' @param center,rescale,vecsize Deprecated, and replaced by other arguments. See the section on deprecated arguments.
 #'
 #' @section Vector fields from functions:
-#' No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic grid-based \code{vecsize} scaling detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the last example below.
+#' No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic scaling (\code{scale_to = "auto"}) detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the spiral example below.
+#'
+#' @section Deprecated arguments:
+#' These arguments give a warning, and cannot be used with the arguments that replace them.
+#' \tabular{ll}{
+#' \strong{Deprecated} \tab \strong{Replacement} \cr
+#' \code{center = TRUE} \tab \code{pivot = 0.5} \cr
+#' \code{center = FALSE} \tab \code{pivot = 0} \cr
+#' \code{vecsize = NULL} \tab \code{scale_to = "auto"} \cr
+#' \code{vecsize = 0} \tab \code{scale_to = "data"} \cr
+#' \code{vecsize = k} \tab \code{scale_to = "spacing", scale = k} \cr
+#' \code{rescale = TRUE} \tab No equivalent. Consider \code{normalize = TRUE}
+#' }
+#' \code{rescale = TRUE} standardises u and v with \code{\link[base]{scale}()}, which changes the direction of the arrows. \code{normalize = TRUE} gives arrows of equal length that keep their direction.
 #'
 #' @examples
 #' library(ggplot2)
@@ -20,7 +40,7 @@
 #'
 #' # Removing automatic scaling
 #' ggplot(seals, aes(x=long, y=lat, u=delta_long, v=delta_lat)) +
-#'   geom_quiver(vecsize=NULL) +
+#'   geom_quiver(scale_to="data") +
 #'   borders("state")
 #'
 #' # Vector field from a joint function of x and y
@@ -30,18 +50,37 @@
 #' ggplot(field, aes(x, y, u=u, v=v)) +
 #'   geom_quiver()
 #'
+#' # Equal-length arrows centered on each point, coloured by speed
+#' ggplot(field, aes(x, y, u=u, v=v, colour=after_stat(magnitude))) +
+#'   geom_quiver(normalize=TRUE, pivot=0.5) +
+#'   coord_equal()
+#'
 #' @importFrom ggplot2 layer
 #'
 #' @export
 geom_quiver <- function(mapping = NULL, data = NULL,
                         stat = "quiver", position = "identity",
-                        center = FALSE,
-                        rescale = FALSE,
-                        vecsize = NULL,
+                        pivot = 0,
+                        scale = 1,
+                        scale_to = c("auto", "spacing", "data"),
+                        normalize = FALSE,
                         na.rm = FALSE,
                         show.legend = NA,
                         inherit.aes = TRUE,
-                        ...) {
+                        ...,
+                        center = lifecycle::deprecated(),
+                        rescale = lifecycle::deprecated(),
+                        vecsize = lifecycle::deprecated()) {
+  deprecated <- c(
+    if (!missing(center)) list(center = center),
+    if (!missing(rescale)) list(rescale = rescale),
+    if (!missing(vecsize)) list(vecsize = vecsize)
+  )
+  supplied <- c(
+    if (!missing(pivot)) "pivot", if (!missing(normalize)) "normalize",
+    if (!missing(scale_to)) "scale_to", if (!missing(scale)) "scale"
+  )
+  check_deprecated("geom_quiver", deprecated, supplied, parent.frame())
   ggplot2::layer(
     data = data,
     mapping = mapping,
@@ -50,13 +89,14 @@ geom_quiver <- function(mapping = NULL, data = NULL,
     position = position,
     show.legend = show.legend,
     inherit.aes = inherit.aes,
-    params = list(
+    params = c(list(
       na.rm = na.rm,
-      center = center,
-      rescale = rescale,
-      vecsize = vecsize,
+      pivot = pivot,
+      scale = scale,
+      scale_to = match.arg(scale_to),
+      normalize = normalize,
       ...
-    )
+    ), deprecated)
   )
 }
 

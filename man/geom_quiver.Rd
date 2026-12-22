@@ -12,13 +12,17 @@ geom_quiver(
   data = NULL,
   stat = "quiver",
   position = "identity",
-  center = FALSE,
-  rescale = FALSE,
-  vecsize = NULL,
+  pivot = 0,
+  scale = 1,
+  scale_to = c("auto", "spacing", "data"),
+  normalize = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  center = lifecycle::deprecated(),
+  rescale = lifecycle::deprecated(),
+  vecsize = lifecycle::deprecated()
 )
 
 GeomQuiver
@@ -28,13 +32,17 @@ stat_quiver(
   data = NULL,
   geom = "quiver",
   position = "identity",
-  center = FALSE,
-  rescale = FALSE,
-  vecsize = NULL,
+  pivot = 0,
+  scale = 1,
+  scale_to = c("auto", "spacing", "data"),
+  normalize = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  center = lifecycle::deprecated(),
+  rescale = lifecycle::deprecated(),
+  vecsize = lifecycle::deprecated()
 )
 
 StatQuiver
@@ -86,11 +94,18 @@ to use \code{position_jitter()}, give the position as \code{"jitter"}.
 \link[ggplot2:layer_positions]{layer position} documentation.
 }}
 
-\item{center}{If \code{FALSE} (the default), the vector lines will start at the specified x and y. If \code{TRUE}, the arrows will be centered about x and y.}
+\item{pivot}{The part of the arrow placed on the x and y position, as a proportion of its length: \code{0} (the default) for the tail, \code{0.5} for the middle, and \code{1} for the tip.}
 
-\item{rescale}{If \code{FALSE} (the default), the vectors will not be rescaled. If \code{TRUE}, the vectors given by (u, v) will be rescaled using the \code{scale} function.}
+\item{scale}{A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length.}
 
-\item{vecsize}{By default (NULL), vectors sizing is automatically determined. If a grid can be identified, they will be scaled to the grid, if not, the vectors will not be scaled. By specifying a numeric input here, the length of all arrows can be adjusted. Setting vecsize to zero will prevent scaling the arrows.}
+\item{scale_to}{What the arrows are scaled to when \code{scale = 1}:
+\describe{
+\item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions are regularly spaced along each axis, and \code{"data"} otherwise.}
+\item{\code{"spacing"}}{makes the longest arrow as long as the smallest gap between x or y positions.}
+\item{\code{"data"}}{draws u and v in the units of the x and y axes.}
+}}
+
+\item{normalize}{If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.}
 
 \item{na.rm}{If \code{FALSE} (the default), removes missing values with a warning. If \code{TRUE} silently removes missing values.}
 
@@ -135,6 +150,8 @@ lists which parameters it can accept.
 \link[ggplot2:draw_key]{key glyphs}, to change the display of the layer in the legend.
 }}
 
+\item{center, rescale, vecsize}{Deprecated, and replaced by other arguments. See the section on deprecated arguments.}
+
 \item{geom}{The geometric object to use to display the data for this layer.
 When using a \verb{stat_*()} function to construct a layer, the \code{geom} argument
 can be used to override the default coupling between stats and geoms. The
@@ -153,16 +170,31 @@ Displays the direction and length of vectors on a graph.
 }
 \section{Vector fields from functions}{
 
-No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic grid-based \code{vecsize} scaling detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the last example below.
+No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic scaling (\code{scale_to = "auto"}) detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the spiral example below.
+}
+
+\section{Deprecated arguments}{
+
+These arguments give a warning, and cannot be used with the arguments that replace them.
+\tabular{ll}{
+\strong{Deprecated} \tab \strong{Replacement} \cr
+\code{center = TRUE} \tab \code{pivot = 0.5} \cr
+\code{center = FALSE} \tab \code{pivot = 0} \cr
+\code{vecsize = NULL} \tab \code{scale_to = "auto"} \cr
+\code{vecsize = 0} \tab \code{scale_to = "data"} \cr
+\code{vecsize = k} \tab \code{scale_to = "spacing", scale = k} \cr
+\code{rescale = TRUE} \tab No equivalent. Consider \code{normalize = TRUE}
+}
+\code{rescale = TRUE} standardises u and v with \code{\link[base]{scale}()}, which changes the direction of the arrows. \code{normalize = TRUE} gives arrows of equal length that keep their direction.
 }
 
 \section{Computed variables}{
 
 \describe{
-\item{x}{centered x start position for velocity arrow}
-\item{y}{centered y start position for velocity arrow}
-\item{xend}{centered x end position for velocity arrow}
-\item{yend}{centered y end position for velocity arrow}
+\item{x, y}{start position of the arrow}
+\item{xend, yend}{end position of the arrow}
+\item{magnitude}{magnitude of the vector (its speed, if u and v are velocities)}
+\item{length}{drawn length of the arrow, in axis units}
 }
 }
 
@@ -175,7 +207,7 @@ ggplot(field, aes(x=x,y=y,u=cos(x),v=sin(y))) +
 
 # Removing automatic scaling
 ggplot(seals, aes(x=long, y=lat, u=delta_long, v=delta_lat)) +
-  geom_quiver(vecsize=NULL) +
+  geom_quiver(scale_to="data") +
   borders("state")
 
 # Vector field from a joint function of x and y
@@ -184,5 +216,10 @@ field <- expand.grid(x=seq(-2,2,length.out=11), y=seq(-2,2,length.out=11))
 field <- cbind(field, spiral(field$x, field$y))
 ggplot(field, aes(x, y, u=u, v=v)) +
   geom_quiver()
+
+# Equal-length arrows centered on each point, coloured by speed
+ggplot(field, aes(x, y, u=u, v=v, colour=after_stat(magnitude))) +
+  geom_quiver(normalize=TRUE, pivot=0.5) +
+  coord_equal()
 
 }

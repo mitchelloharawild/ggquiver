@@ -1,5 +1,31 @@
 # ggquiver (development version)
 
+## New features
+
+* Added the `scale`, `scale_to`, `pivot` and `normalize` arguments, which control
+  the length and placement of arrows. `normalize = TRUE` draws arrows of equal
+  length that keep their direction.
+* Added the computed variables `magnitude` (vector speed) and `length` (drawn
+  length in axis units), for example `aes(colour = after_stat(magnitude))`. They
+  replace the undocumented `veclength` and `vectorsize` variables.
+
+## Deprecated arguments
+
+* These arguments of `geom_quiver()` and `stat_quiver()` still work, with a
+  warning that shows the code to use instead. It is an error to use them with the
+  arguments that replace them:
+  * `vecsize` is replaced by `scale_to` and `scale`. Use `scale_to = "data"` for
+    `vecsize = 0`, and `scale_to = "spacing", scale = k` for `vecsize = k`.
+  * `center` is replaced by `pivot`, the part of the arrow placed on the point.
+    Use `pivot = 0.5` for `center = TRUE`. `pivot = 1` places the arrow's tip.
+  * `rescale` has no equivalent, because it changes the direction of arrows.
+    Consider `normalize = TRUE` for equal-length arrows that keep their direction.
+
+## Other changes
+
+* The deprecated arguments are now after `...`, so they must be named in full.
+  Unnamed arguments after `position` are now matched to the new arguments.
+
 # ggquiver 0.5.0
 * Fixed automatic `vecsize` grid detection incorrectly rescaling arrows for 
   irregularly spaced data (e.g. GPS coordinates) whenever the x- and y-spacings

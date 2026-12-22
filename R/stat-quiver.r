@@ -3,21 +3,35 @@
 #' @param na.rm If \code{FALSE} (the default), removes missing values with a warning. If \code{TRUE} silently removes missing values.
 #' @section Computed variables:
 #' \describe{
-#' \item{x}{centered x start position for velocity arrow}
-#' \item{y}{centered y start position for velocity arrow}
-#' \item{xend}{centered x end position for velocity arrow}
-#' \item{yend}{centered y end position for velocity arrow}
+#' \item{x, y}{start position of the arrow}
+#' \item{xend, yend}{end position of the arrow}
+#' \item{magnitude}{magnitude of the vector (its speed, if u and v are velocities)}
+#' \item{length}{drawn length of the arrow, in axis units}
 #' }
 #' @export
 stat_quiver <- function(mapping = NULL, data = NULL,
                         geom = "quiver", position = "identity",
-                        center = FALSE,
-                        rescale = FALSE,
-                        vecsize = NULL,
+                        pivot = 0,
+                        scale = 1,
+                        scale_to = c("auto", "spacing", "data"),
+                        normalize = FALSE,
                         na.rm = FALSE,
                         show.legend = NA,
                         inherit.aes = TRUE,
-                        ...) {
+                        ...,
+                        center = lifecycle::deprecated(),
+                        rescale = lifecycle::deprecated(),
+                        vecsize = lifecycle::deprecated()) {
+  deprecated <- c(
+    if (!missing(center)) list(center = center),
+    if (!missing(rescale)) list(rescale = rescale),
+    if (!missing(vecsize)) list(vecsize = vecsize)
+  )
+  supplied <- c(
+    if (!missing(pivot)) "pivot", if (!missing(normalize)) "normalize",
+    if (!missing(scale_to)) "scale_to", if (!missing(scale)) "scale"
+  )
+  check_deprecated("stat_quiver", deprecated, supplied, parent.frame())
   ggplot2::layer(
     data = data,
     mapping = mapping,
@@ -26,13 +40,14 @@ stat_quiver <- function(mapping = NULL, data = NULL,
     position = position,
     show.legend = show.legend,
     inherit.aes = inherit.aes,
-    params = list(
+    params = c(list(
       na.rm = na.rm,
-      center = center,
-      rescale = rescale,
-      vecsize = vecsize,
+      pivot = pivot,
+      scale = scale,
+      scale_to = match.arg(scale_to),
+      normalize = normalize,
       ...
-    )
+    ), deprecated)
   )
 }
 
@@ -44,62 +59,69 @@ StatQuiver <- ggplot2::ggproto(
   "StatQuiver", ggplot2::Stat,
   required_aes = c("x", "y", "u", "v"),
 
-  compute_panel = function(self, data, scales, center=FALSE, rescale=FALSE, vecsize=NULL) {
-    if (rescale) {
-      data$u <- as.numeric(scale(data$u))
-      data$v <- as.numeric(scale(data$v))
+  extra_params = c("na.rm", "center", "vecsize"),
+
+  setup_params = function(data, params) {
+    # Translate deprecated arguments
+    if (!is.null(params$vecsize)) {
+      params$scale_to <- if (params$vecsize == 0) "data" else "spacing"
+      params$scale <- if (params$vecsize == 0) 1 else params$vecsize
     }
-    
+    if (!is.null(params$center)) {
+      params$pivot <- if (params$center) 0.5 else 0
+    }
+    params$scale_to <- match.arg(params$scale_to, c("auto", "spacing", "data"))
+    params
+  },
+
+  compute_panel = function(data, scales, pivot = 0, scale = 1, scale_to = "auto",
+                           normalize = FALSE, rescale = NULL) {
+    if (isTRUE(rescale)) {
+      data$u <- as.numeric(base::scale(data$u))
+      data$v <- as.numeric(base::scale(data$v))
+    }
+
     # Invert scaling on positional aesthetics
     data$x <- scales$x$get_transformation()$inverse(data$x)
     data$y <- scales$y$get_transformation()$inverse(data$y)
 
-    x_diffs <- abs(diff(sort(unique(data$x))))
-    y_diffs <- abs(diff(sort(unique(data$y))))
-    gridpoints <- c(x_diffs, y_diffs)
-    # With a single distinct x value and a single distinct y value (e.g. one
-    # data point), no spacing can be measured in either dimension and no
-    # grid size can be identified.
-    gridsize <- if (length(gridpoints) > 0) min(gridpoints, na.rm = TRUE) else NA_real_
-    is_regular <- function(diffs) length(diffs) == 0 || length(unique(round(diffs, 2))) == 1
-    if (is.null(vecsize)) {
-      # Detect if x and y form a grid. Regularity is checked separately for
-      # each dimension (rather than pooling x- and y-spacings together),
-      # since irregular real-world data (e.g. GPS coordinates) can otherwise
-      # be misclassified as a grid whenever the x- and y-spacings happen to
-      # coincide.
-      vecsize <- if (!is.na(gridsize) && is_regular(x_diffs) && is_regular(y_diffs)) 1 else 0
+    # Compute vector lengths and displacements before scaling
+    data$magnitude <- sqrt(data$u^2 + data$v^2)
+    data$length <- if (normalize) as.numeric(data$magnitude > 0) else data$magnitude
+    dx <- if (normalize) ifelse(data$magnitude > 0, data$u / data$magnitude, 0) else data$u
+    dy <- if (normalize) ifelse(data$magnitude > 0, data$v / data$magnitude, 0) else data$v
+
+    # Measure the smallest gap between positions, checking each axis for regular spacing
+    x_gap <- diff(sort(unique(data$x)))
+    y_gap <- diff(sort(unique(data$y)))
+    gap <- if (length(c(x_gap, y_gap)) > 0) min(x_gap, y_gap) else NA_real_
+    is_regular <- function(gap) length(unique(round(gap, 2))) <= 1
+    if (scale_to == "auto") {
+      scale_to <- if (!is.na(gap) && is_regular(x_gap) && is_regular(y_gap)) "spacing" else "data"
     }
-    data$veclength <- with(data, sqrt(u ^ 2 + v ^ 2))
-    maxveclength <- max(data$veclength, na.rm = TRUE)
-    data$vectorsize <- if (vecsize == 0 || maxveclength == 0) {
-      # When every vector has zero length there is nothing to scale against
-      # (this would otherwise divide by zero and turn every position into NA).
+
+    # Find the factor that converts vector units to axis units
+    longest <- max(data$length, na.rm = TRUE)
+    factor <- if (scale_to == "data") {
+      scale
+    } else if (longest == 0) {
       1
-    } else if (is.na(gridsize)) {
+    } else if (is.na(gap)) {
       cli::cli_warn(c(
-        "!" = "{.fn stat_quiver} could not determine a grid size to scale {.arg vecsize} against.",
+        "!" = "{.fn stat_quiver} could not determine a grid size to scale arrows against.",
         "i" = "At least two distinct x or y values are needed; vectors will not be scaled."
       ))
       1
     } else {
-      gridsize / maxveclength * vecsize
+      gap / longest * scale
     }
+    data$length <- data$length * factor
 
-    # Compute vector start and end positions on original scale
-    c <- if (center) 0.5 else 0
-    data$xend <- with(data, x + (1 - c) * u * vectorsize)
-    data$yend <- with(data, y + (1 - c) * v * vectorsize)
-    data$x <- with(data, x - c * u * vectorsize)
-    data$y <- with(data, y - c * v * vectorsize)
-
-    # Apply scale transformations to vectors
-    transform(
-      data,
-      x = scales$x$transform(x),
-      y = scales$y$transform(y),
-      xend = scales$x$transform(xend),
-      yend = scales$y$transform(yend)
-    )
+    # Compute arrow start and end positions, and apply scale transformations
+    data$xend <- scales$x$transform(data$x + (1 - pivot) * dx * factor)
+    data$yend <- scales$y$transform(data$y + (1 - pivot) * dy * factor)
+    data$x <- scales$x$transform(data$x - pivot * dx * factor)
+    data$y <- scales$y$transform(data$y - pivot * dy * factor)
+    data
   }
 )
