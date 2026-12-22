@@ -77,6 +77,8 @@
 <li>Added the <code>scale</code>, <code>scale_to</code>, <code>pivot</code> and <code>normalize</code> arguments, which control the length and placement of arrows. <code>normalize = TRUE</code> draws arrows of equal length that keep their direction.</li>
 <li>Added the computed variables <code>magnitude</code> (vector speed) and <code>length</code> (drawn length in axis units), for example <code>aes(colour = after_stat(magnitude))</code>. They replace the undocumented <code>veclength</code> and <code>vectorsize</code> variables.</li>
 <li>New sources of vectors can be added by extending <code>StatQuiver</code> with a <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code> method. See <code><a href="../reference/ggquiver-ggproto.html">?StatQuiver</a></code> for an example.</li>
+<li>Quiver plots can be drawn with the arrow styles of the ggarrow package, by using <code>stat = "quiver"</code> in <code><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow_segment.html" class="external-link">ggarrow::geom_arrow_segment()</a></code> or <code><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow.html" class="external-link">ggarrow::geom_arrow()</a></code> (<a href="https://github.com/mitchelloharawild/ggquiver/issues/11" class="external-link">#11</a>).</li>
+<li>Added an introductory vignette, see <code><a href="../articles/ggquiver.html">vignette("ggquiver")</a></code>.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="deprecated-arguments-development-version">Deprecated arguments<a class="anchor" aria-label="anchor" href="#deprecated-arguments-development-version"></a></h3>
