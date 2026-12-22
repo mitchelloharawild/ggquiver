@@ -8,12 +8,16 @@
 #' @param scale A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length.
 #' @param scale_to What the arrows are scaled to when \code{scale = 1}:
 #' \describe{
-#' \item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions are regularly spaced along each axis, and \code{"data"} otherwise.}
-#' \item{\code{"spacing"}}{makes the longest arrow as long as the smallest gap between x or y positions.}
+#' \item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions in every panel are regularly spaced along each axis, and \code{"data"} otherwise. Panels with a single position are ignored.}
+#' \item{\code{"spacing"}}{makes the longest arrow in the layer as long as the smallest gap between x or y positions within any panel.}
+#' \item{\code{"panel"}}{is like \code{"spacing"}, but calculated separately for each panel. The longest arrow in each panel fills that panel's smallest gap, so arrow lengths cannot be compared between panels.}
 #' \item{\code{"data"}}{draws u and v in the units of the x and y axes.}
 #' }
 #' @param normalize If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.
 #' @param center,rescale,vecsize Deprecated, and replaced by other arguments. See the section on deprecated arguments.
+#'
+#' @section Scaling arrows across facets:
+#' All panels of a faceted plot share one factor that converts the units of u and v into axis units, so vectors of 1 and 10 are drawn with lengths in the same ratio even if they are in different facets. The factor is measured in the units of the x and y axes, so panels with free scales can still show the same vector at different sizes. Use \code{scale_to = "panel"} to scale each panel separately.
 #'
 #' @section Vector fields from functions:
 #' No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic scaling (\code{scale_to = "auto"}) detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the spiral example below.
@@ -62,7 +66,7 @@ geom_quiver <- function(mapping = NULL, data = NULL,
                         stat = "quiver", position = "identity",
                         pivot = 0,
                         scale = 1,
-                        scale_to = c("auto", "spacing", "data"),
+                        scale_to = c("auto", "spacing", "panel", "data"),
                         normalize = FALSE,
                         na.rm = FALSE,
                         show.legend = NA,

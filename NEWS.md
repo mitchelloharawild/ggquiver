@@ -1,5 +1,15 @@
 # ggquiver (development version)
 
+## Changes to faceted plots
+
+* Arrow lengths can now be compared between facets, which changes existing
+  faceted plots. Arrows scaled to the spacing of the data (the default for
+  gridded data) now share one scale across all panels. Previously each panel was
+  scaled separately, so vectors of 1 and 10 in separate facets were drawn at the
+  same length. They are now drawn at 0.1 and 1 times the grid spacing. Use
+  `scale_to = "panel"` to restore the old behaviour for gridded data. Plots
+  without facets are not affected by this change.
+
 ## New features
 
 * Added the `scale`, `scale_to`, `pivot` and `normalize` arguments, which control

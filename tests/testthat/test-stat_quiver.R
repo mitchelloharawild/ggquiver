@@ -168,3 +168,129 @@ test_that("pivot and scale position and size arrows", {
     expect_equal(d$yend, d$y)
   }
 })
+
+test_that("facets share one factor unless scale_to is panel", {
+  library(ggplot2)
+  grid <- expand.grid(x = 0:4, y = 0:4)
+  df <- rbind(
+    transform(grid, u = 1, v = 0, p = "a"),
+    transform(grid, u = 10, v = 0, p = "b")
+  )
+  # Drawn length of the longest arrow in each panel
+  panel_length <- function(data, ...) {
+    d <- layer_data(ggplot(data, aes(x, y, u = u, v = v)) + geom_quiver(...) + facet_wrap(~p))
+    expect_equal(d$length, sqrt((d$xend - d$x)^2 + (d$yend - d$y)^2))
+    as.numeric(tapply(d$length, d$PANEL, max))
+  }
+
+  expect_equal(panel_length(df), c(0.1, 1))
+  expect_equal(panel_length(df, scale_to = "spacing", scale = 2), c(0.2, 2))
+  expect_equal(panel_length(df, scale_to = "panel"), c(1, 1))
+  expect_equal(panel_length(df, scale_to = "panel", scale = 2), c(2, 2))
+  expect_equal(panel_length(df, scale_to = "data", scale = 2), c(2, 20))
+  expect_equal(panel_length(df, normalize = TRUE), c(1, 1))
+
+  # Gaps are measured within panels, so offset grids do not shorten arrows
+  offset <- transform(df, x = x + ifelse(p == "b", 0.5, 0))
+  expect_equal(panel_length(offset), c(0.1, 1))
+
+  # The smallest gap within any panel is used
+  wide <- transform(df, x = x * ifelse(p == "b", 3, 1), y = y * ifelse(p == "b", 3, 1))
+  expect_equal(panel_length(wide), c(0.1, 1))
+  expect_equal(panel_length(wide, scale_to = "panel"), c(1, 3))
+
+  # "auto" leaves the layer unscaled if any panel is not a grid
+  irregular <- transform(df, x = ifelse(p == "b", x^2, x))
+  expect_equal(panel_length(irregular), c(1, 10))
+})
+
+test_that("facets with a single point are drawn", {
+  library(ggplot2)
+  df <- rbind(
+    transform(expand.grid(x = 0:4, y = 0:4), u = 2, v = 0, p = "a"),
+    data.frame(x = 1, y = 1, u = 4, v = 0, p = "b")
+  )
+  p <- ggplot(df, aes(x, y, u = u, v = v)) + facet_wrap(~p)
+  panel_length <- function(d) as.numeric(tapply(d$length, d$PANEL, max))
+
+  # The gap is taken from the other panel
+  for (scale_to in c("auto", "spacing")) {
+    expect_no_warning(d <- layer_data(p + geom_quiver(scale_to = scale_to)))
+    expect_equal(panel_length(d), c(0.5, 1))
+  }
+
+  expect_warning(
+    d <- layer_data(p + geom_quiver(scale_to = "panel", scale = 0.5)),
+    "could not determine a grid size"
+  )
+  expect_equal(panel_length(d), c(0.5, 4))
+})
+
+test_that("all-zero vectors in facets have zero length", {
+  library(ggplot2)
+  df <- rbind(
+    transform(expand.grid(x = 0:4, y = 0:4), u = 2, v = 0, p = "a"),
+    transform(expand.grid(x = 0:4, y = 0:4), u = 0, v = 0, p = "b")
+  )
+  for (scale_to in c("auto", "spacing", "panel")) {
+    layers <- list(geom_quiver(scale_to = scale_to), facet_wrap(~p))
+    expect_no_warning(d <- layer_data(ggplot(df, aes(x, y, u = u, v = v)) + layers))
+    expect_equal(d$length, rep(c(1, 0), each = 25))
+    expect_no_warning(d <- layer_data(ggplot(df, aes(x, y, u = 0, v = v)) + layers))
+    expect_equal(d$length, rep(0, 50))
+  }
+
+  # A single zero vector has nothing to scale
+  point <- data.frame(x = 1, y = 1, u = 0, v = 0)
+  for (scale_to in c("spacing", "panel")) {
+    expect_no_warning(
+      d <- layer_data(ggplot(point, aes(x, y, u = u, v = v)) + geom_quiver(scale_to = scale_to))
+    )
+    expect_equal(d$xend, 1)
+  }
+})
+
+test_that("missing values are removed with a warning and do not affect scaling", {
+  library(ggplot2)
+  df <- transform(expand.grid(x = 0:4, y = 0:4), u = 2, v = 0)
+  extra <- data.frame(x = c(0.5, 0.5, NA, 1), y = c(0, 0, 0, NA), u = c(NA, 1, 1, 1), v = c(1, NA, 1, 1))
+  p <- ggplot(rbind(df, extra), aes(x, y, u = u, v = v))
+
+  expect_warning(d <- layer_data(p + geom_quiver()), "Removed 4 rows")
+  expect_equal(d$length, rep(1, 25))
+  expect_no_warning(d <- layer_data(p + geom_quiver(na.rm = TRUE)))
+  expect_equal(d$length, rep(1, 25))
+
+  # A panel with no complete vectors does not affect the others
+  df <- rbind(transform(df, p = "a"), transform(df, u = NA, p = "b"))
+  p <- ggplot(df, aes(x, y, u = u, v = v)) + facet_wrap(~p)
+  expect_warning(d <- layer_data(p + geom_quiver()), "Removed 25 rows")
+  expect_equal(d$length, rep(1, 25))
+
+  # A layer with no complete vectors is empty
+  p <- ggplot(transform(df, u = NA), aes(x, y, u = u, v = v))
+  expect_no_warning(d <- layer_data(p + geom_quiver(na.rm = TRUE)))
+  expect_equal(nrow(d), 0)
+})
+
+test_that("facets with free and transformed scales are drawn", {
+  library(ggplot2)
+  df <- expand.grid(x = 1:4, y = 1:4)
+  df <- rbind(transform(df, u = 1, v = 0, p = "a"), transform(df, x = x * 10, u = 2, v = 0, p = "b"))
+  p <- ggplot(df, aes(x, y, u = u, v = v)) + geom_quiver() + facet_wrap(~p, scales = "free_x")
+  expect_equal(layer_data(p)$xend, df$x + df$u / 2)
+
+  d <- layer_data(p + scale_x_log10())
+  expect_equal(10^d$x, df$x)
+  expect_equal(10^d$xend, df$x + df$u / 2)
+})
+
+test_that("arrows along an axis limit are kept", {
+  library(ggplot2)
+  p <- ggplot(expand.grid(x = 0:4, y = 0:4), aes(x, y, u = 0, v = 1)) + geom_quiver(pivot = 0.5)
+  for (scale in list(xlim(0, 4), scale_x_sqrt())) {
+    expect_no_warning(d <- layer_data(p + scale))
+    expect_identical(d$xend, d$x)
+    expect_equal(sum(is.na(d$x)), 0)
+  }
+})
