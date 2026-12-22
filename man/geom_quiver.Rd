@@ -329,8 +329,9 @@ ggplot(points, aes(x, y)) +
   coord_equal()
 
 # Circular arcs from the turn rate of each vector, in radians per unit of time
-turns <- data.frame(x = 1:5, y = 0, u = 0, v = 1, turn = c(-2, -1, 0, 1, 2))
-ggplot(turns, aes(x, y, u = u, v = v, turn = turn)) +
+# Here the turn rate changes along the x axis, and the speed along the y axis
+turns <- expand.grid(x = -2:2, y = 1:3)
+ggplot(turns, aes(x, y, u = 0, v = y, turn = 3 * x)) +
   geom_quiver(curve = TRUE) +
   coord_equal()
 
