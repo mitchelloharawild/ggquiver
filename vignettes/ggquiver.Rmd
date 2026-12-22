@@ -13,6 +13,7 @@ knitr::opts_chunk$set(
   fig.width = 5, fig.height = 4, fig.align = "center",
   eval = requireNamespace("dplyr", quietly = TRUE)
 )
+has_ggarrow <- all(vapply(c("dplyr", "ggarrow"), requireNamespace, logical(1), quietly = TRUE))
 has_maps <- all(vapply(c("dplyr", "maps", "sf"), requireNamespace, logical(1), quietly = TRUE))
 ```
 
@@ -149,6 +150,26 @@ ggplot(flows, aes(x = x, y = y, u = u, v = v)) +
 ```
 
 If only the pattern in each panel matters, `scale_to = "panel"` scales each one separately. Lengths can't then be compared between panels.
+
+### Other arrow styles
+
+The [ggarrow](https://teunbrand.github.io/ggarrow/) package draws arrows with other heads, and can add fins to their tails. Its geoms work with ggquiver by setting `stat = "quiver"`, which accepts the same arguments for scaling, `pivot`, `grid_dim` and `curve`. Use `geom_arrow_segment()` for straight arrows, and `geom_arrow()` for curved arrows.
+
+```{r ggarrow, eval = has_ggarrow, fig.show = "hold", fig.align = "default", fig.width = 4, fig.height = 3, out.width = "49%", fig.alt = c("Straight arrows on the spiral with solid, winged heads.", "Curved arrows on the spiral with solid, winged heads and feathered tails.")}
+library(ggarrow)
+p + geom_arrow_segment(
+  stat = "quiver", grid_dim = c(8, 6), pivot = 0.5,
+  linewidth = 0.5, force_arrow = TRUE
+)
+p + geom_arrow(
+  stat = "quiver", grid_dim = c(8, 6), scale = 1.5, pivot = 0.5, curve = TRUE,
+  arrow_fins = arrow_fins_feather(), length_fins = 8, linewidth = 0.5, force_arrow = TRUE
+)
+```
+
+ggarrow leaves out arrows that are too short for their head and fins, which would hide the smallest vectors. Use `force_arrow = TRUE` to draw them. The size of the heads is set with `length_head` instead of `head_size`.
+
+Vectors of zero have no direction, but `force_arrow = TRUE` draws a head for them that points right, and `arrow_head_line()` currently gives an error. Leave these vectors out of the data, or choose a `grid_dim` that avoids them as above.
 
 ## Sources of vectors
 

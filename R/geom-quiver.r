@@ -57,6 +57,8 @@
 #'
 #' Sizes are calculated when the plot is drawn, so they suit the size of the plot. The default is the same as \code{head_size = function(length, linewidth) pmin(5 * linewidth, 0.5 * length)}. Functions can describe other rules, such as heads that are a proportion of the arrow's length but always between 1 and 4 mm: \code{function(length, linewidth) pmin(pmax(0.2 * length, 1), 4)}.
 #'
+#' For other styles of arrow, use the geoms of the \pkg{ggarrow} package with \code{stat = "quiver"}: \code{geom_arrow_segment()} for straight arrows, and \code{geom_arrow()} for curved arrows. Set \code{force_arrow = TRUE} to keep arrows that are shorter than their heads. This also draws a head for vectors of zero, so leave them out of the data. See \code{vignette("ggquiver")} for examples.
+#'
 #' @section Curved arrows:
 #' With \code{curve = TRUE}, each arrow is a path through its point. The path comes from the first of these that is available:
 #' \enumerate{
