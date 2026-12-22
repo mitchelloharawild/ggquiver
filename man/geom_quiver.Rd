@@ -2,9 +2,7 @@
 % Please edit documentation in R/geom-quiver.r, R/stat-quiver.r
 \name{geom_quiver}
 \alias{geom_quiver}
-\alias{GeomQuiver}
 \alias{stat_quiver}
-\alias{StatQuiver}
 \title{Quiver plots for ggplot2}
 \usage{
 geom_quiver(
@@ -12,10 +10,13 @@ geom_quiver(
   data = NULL,
   stat = "quiver",
   position = "identity",
+  curve = FALSE,
+  field = NULL,
   pivot = 0,
   scale = 1,
   scale_to = c("auto", "spacing", "panel", "data"),
   normalize = FALSE,
+  vertices = 30,
   head_size = 5,
   na.rm = FALSE,
   show.legend = NA,
@@ -26,17 +27,19 @@ geom_quiver(
   vecsize = lifecycle::deprecated()
 )
 
-GeomQuiver
-
 stat_quiver(
   mapping = NULL,
   data = NULL,
   geom = "quiver",
   position = "identity",
+  curve = FALSE,
+  field = NULL,
+  grid_dim = NULL,
   pivot = 0,
   scale = 1,
   scale_to = c("auto", "spacing", "panel", "data"),
   normalize = FALSE,
+  vertices = 30,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
@@ -45,8 +48,6 @@ stat_quiver(
   rescale = lifecycle::deprecated(),
   vecsize = lifecycle::deprecated()
 )
-
-StatQuiver
 }
 \arguments{
 \item{mapping}{Set of aesthetic mappings created by \code{\link[ggplot2:aes]{aes()}}. If specified and
@@ -95,19 +96,19 @@ to use \code{position_jitter()}, give the position as \code{"jitter"}.
 \link[ggplot2:layer_positions]{layer position} documentation.
 }}
 
-\item{pivot}{The part of the arrow placed on the x and y position, as a proportion of its length: \code{0} (the default) for the tail, \code{0.5} for the middle, and \code{1} for the tip.}
+\item{curve}{If \code{FALSE} (the default), arrows are straight. If \code{TRUE}, arrows follow the vector field from each point. This needs gridded data, \code{field}, or the \code{turn} aesthetic. See the section on curved arrows.}
 
-\item{scale}{A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length.}
+\item{field}{A function giving the vector field at any position, or \code{NULL} (the default) to use the \code{u} and \code{v} aesthetics. It is called as \code{field(x, y)} with vectors of positions, which are always numbers (see the section on date and time axes) and must return a list or data frame containing \code{u} and \code{v}, each with a value for every position or a single value. Missing or infinite values mean that there is no vector at that position. See the section on fields.}
 
-\item{scale_to}{What the arrows are scaled to when \code{scale = 1}:
-\describe{
-\item{\code{"auto"}}{(the default) uses \code{"spacing"} if the positions in every panel are regularly spaced along each axis (with gaps that differ by at most 2\%), and \code{"data"} otherwise. Panels with a single position are ignored.}
-\item{\code{"spacing"}}{makes the longest arrow in the layer as long as the smallest gap between x or y positions within any panel.}
-\item{\code{"panel"}}{is like \code{"spacing"}, but calculated separately for each panel. The longest arrow in each panel fills that panel's smallest gap, so arrow lengths cannot be compared between panels.}
-\item{\code{"data"}}{draws u and v in the units of the x and y axes.}
-}}
+\item{pivot}{The part of the arrow placed on the x and y position, as a proportion of its length: \code{0} (the default) for the tail, \code{0.5} for the middle, and \code{1} for the tip. Values outside 0 to 1 move straight arrows away from the point, and are not allowed for curved arrows.}
+
+\item{scale}{A multiplier for the length of the arrows, relative to the length set by \code{scale_to}. A value of \code{0} gives arrows of zero length, and negative values reverse the arrows: curved arrows then follow their path backwards from the point.}
+
+\item{scale_to}{What the arrows are scaled to when \code{scale = 1}: \code{"auto"} (the default), \code{"spacing"}, \code{"panel"} or \code{"data"}. See the section on arrow length and scaling.}
 
 \item{normalize}{If \code{FALSE} (the default), the length of each arrow is proportional to the magnitude of its vector. If \code{TRUE}, all arrows are drawn with equal length and keep their direction. Zero vectors always have zero length.}
+
+\item{vertices}{The number of points drawn along each curved arrow, 2 or larger. More points give smoother curves, and stop arrows from ending early where the field turns sharply. At least 3 are used if \code{pivot} is between 0 and 1. Not used by straight arrows.}
 
 \item{head_size}{The length of the arrowheads, which is one of:
 \itemize{
@@ -175,20 +176,46 @@ give the geom as \code{"point"}.
 \item For more information and other ways to specify the geom, see the
 \link[ggplot2:layer_geoms]{layer geom} documentation.
 }}
+
+\item{grid_dim}{The number of points along each axis of a new grid to estimate vectors on, as one number for both axes or two for the x and y axes, such as \code{grid_dim = c(20, 10)}. \code{NULL} (the default) draws an arrow for every row of the data. This is an argument of the stat, and can also be given to \code{geom_quiver()}. See the section on estimating a grid.}
 }
 \description{
-Displays the direction and length of vectors on a graph.
+Displays vectors in a dataset as arrows, showing their direction and length. Arrows can be straight, or curve along the vector field.
 }
-\section{Scaling arrows across facets}{
+\section{Arrow length and scaling}{
 
-All panels of a faceted plot share one factor that converts the units of u and v into axis units, so vectors of 1 and 10 are drawn with lengths in the same ratio even if they are in different facets. The factor is measured in the units of the x and y axes, so panels with free scales can still show the same vector at different sizes. Use \code{scale_to = "panel"} to scale each panel separately.
+The vectors in a panel are all multiplied by the same number to give the arrows, so arrow lengths show the relative size of the vectors. The number is also the same for \code{u} and \code{v}, which keeps the direction of each vector. It is chosen by \code{scale_to}, and then multiplied by \code{scale}:
+\describe{
+\item{\code{"spacing"}}{The longest arrow in the layer is as long as the smallest gap between x or y positions within any panel, so arrows on a grid fit the space between points.}
+\item{\code{"panel"}}{Like \code{"spacing"}, but calculated separately for each panel. The longest arrow in each panel is as long as that panel's smallest gap.}
+\item{\code{"data"}}{Vectors are drawn in the units of the x and y axes. A vector with \code{u = 2} covers 2 units of the x axis.}
+\item{\code{"auto"}}{The default. Uses \code{"spacing"} if the positions in every panel are regularly spaced along each axis (with gaps that differ by at most 2\%), and \code{"data"} otherwise. Panels with a single position are ignored.}
+}
+
+Panels of a faceted plot share one scale unless \code{scale_to = "panel"}, so vectors of 1 and 10 in separate facets are drawn with lengths in that ratio. With \code{"panel"}, arrow lengths cannot be compared between panels. Lengths are measured in the units of the axes (before any transformation), so facets with free scales can still show the same vector at different sizes.
+
+If \code{u} and \code{v} are speeds, \code{scale} is a length of time when \code{scale_to = "data"}. For example, with positions in kilometres and speeds in kilometres per hour, \code{scale = 24} draws the distance covered in 24 hours at that speed.
+
+With \code{normalize = TRUE}, every vector is given a length of 1 before scaling. The arrows then fill the smallest gap, or are \code{scale} axis units long when \code{scale_to = "data"}.
+
+Gaps are measured between the points of the new grid if \code{grid_dim} is used. If \code{"spacing"} or \code{"panel"} has no gap to measure, such as for a single point, the vectors are drawn in the units of the axes with a warning, and \code{scale} is ignored.
 }
 
 \section{Date and time axes}{
 
-Positions on date, time and discrete axes are treated as numbers: days since 1970-01-01 for dates, seconds since 1970-01-01 UTC for date-times, seconds since midnight for times of day, and 1, 2, 3, ... for discrete values. Arrows can start and end between whole days.
+Positions on date, time and discrete axes are treated as numbers: days since 1970-01-01 for dates, seconds since 1970-01-01 UTC for date-times, seconds since midnight for times of day, and 1, 2, 3, ... for discrete values. Functions given as \code{field} are called with these numbers. Arrows can start and end between whole days.
 
 Arrows are measured in the same units, so \code{u = 2} is 2 days on a date axis when \code{scale_to = "data"}. The exception is date-times when arrows are scaled to the spacing of the data. Gaps and arrows along these axes are then measured in seconds, minutes, hours or days: the largest of these that is no longer than the smallest gap in any panel. For example, a gap in hourly data has a length of 1.
+}
+
+\section{Aesthetics}{
+
+\describe{
+\item{\code{x}, \code{y}}{(required) position of the arrow.}
+\item{\code{u}, \code{v}}{(required, unless \code{field} is given) components of the vector along the x and y axes.}
+\item{\code{turn}}{(optional) rate at which the vector turns, for curved arrows only. It is in radians per unit of time, using the same time unit as \code{u} and \code{v}, and positive values turn anticlockwise. The x and y axes must be in the same units, so project longitude and latitude first.}
+}
+The other aesthetics are those of \code{\link[ggplot2]{geom_segment}()}, such as \code{colour}, \code{linewidth} and \code{alpha}.
 }
 
 \section{Arrowheads}{
@@ -198,9 +225,35 @@ The style of the arrowheads is set with \code{arrow = \link[grid]{arrow}()}, whi
 Sizes are calculated when the plot is drawn, so they suit the size of the plot. The default is the same as \code{head_size = function(length, linewidth) pmin(5 * linewidth, 0.5 * length)}. Functions can describe other rules, such as heads that are a proportion of the arrow's length but always between 1 and 4 mm: \code{function(length, linewidth) pmin(pmax(0.2 * length, 1), 4)}.
 }
 
-\section{Vector fields from functions}{
+\section{Curved arrows}{
 
-No special handling is needed to plot the vector field of a mathematical function: \code{u} and \code{v} are ordinary aesthetics, so a grid of coordinates from \code{expand.grid()} can be mapped through them directly, e.g. \code{aes(u = cos(x), v = sin(y))}. The automatic scaling (\code{scale_to = "auto"}) detects the spacing of the generated grid and sizes the arrows to fit, so the resolution of the grid can be changed freely without arrows overlapping. When \code{u} and \code{v} are more naturally computed together from a single \code{function(x, y)} (for example, a system of differential equations), evaluate it once over the grid and bind the result instead — see the spiral example below.
+With \code{curve = TRUE}, each arrow is a path through its point. The path comes from the first of these that is available:
+\enumerate{
+\item The \code{turn} aesthetic, which draws an exact circular arc for each arrow. Its radius is the magnitude of the vector divided by its turn rate, so changing the arrow's length with \code{scale} or \code{normalize} extends or shortens the same arc.
+\item The \code{field} function, which arrows follow from any position.
+\item The data, if they have a vector at every combination of the x and y positions in the panel. The spacing can be irregular and vectors can be missing. Vectors between the data points are found with bilinear interpolation of all rows in the panel, including when \code{grid_dim} is used.
+}
+Scattered data therefore needs \code{field} or \code{turn}.
+
+A curved arrow is as long as the matching straight arrow, measured along the curve in axis units. Arrows that leave the grid follow the vectors at its edge, and arrows that reach a missing vector keep their direction. Arrows that reach a point where the field converges, or where the direction of a function jumps by 90 degrees or more, stop there, so they are shorter than their \code{length}. An arrow is removed with a warning if any part of it is outside the limits of a scale.
+}
+
+\section{Estimating a grid}{
+
+With \code{grid_dim}, the arrows of \code{geom_quiver()} and \code{stat_quiver()} are estimates at the points of a new grid, which can be between the positions in the data. Each panel has its own grid, covering the range of its data. The points are evenly spaced as drawn, including on transformed, date and time axes.
+
+Vectors are estimated with bilinear interpolation, so the data must have a row at every combination of the x and y positions in the panel. No arrow is drawn where the estimate depends on a missing vector. The \code{turn} aesthetic is interpolated in the same way. Discrete axes cannot be interpolated.
+
+If \code{field} is given and \code{u} and \code{v} are not both mapped, \code{field} is evaluated at the new points instead, and the data can be scattered. For scattered vectors, fit a model and use its predictions as the \code{field}.
+
+Other aesthetics are only used if they have a single value within every panel, or are calculated with \code{\link[ggplot2]{after_stat}()}.
+}
+
+\section{Fields}{
+
+The \code{field} argument evaluates a function at the positions in the data. The data then only needs \code{x} and \code{y}, which can be scattered, and \code{u} and \code{v} are calculated at each position.
+
+If \code{u} and \code{v} are both mapped as well, they are used in place of the values from \code{field}. Straight arrows then do not use \code{field}. The length of curved arrows comes from \code{u} and \code{v}, and their path from \code{field}: the direction of \code{u} and \code{v} is only used where \code{field} is missing or zero.
 }
 
 \section{Deprecated arguments}{
@@ -221,35 +274,65 @@ These arguments give a warning, and cannot be used with the arguments that repla
 \section{Computed variables}{
 
 \describe{
-\item{x, y}{start position of the arrow}
-\item{xend, yend}{end position of the arrow}
+\item{x, y}{start position of the arrow, or the position of each vertex if \code{curve = TRUE}}
+\item{xend, yend}{end position of the arrow, only if \code{curve = FALSE}}
+\item{group}{a number for each arrow within a panel, if \code{curve = TRUE}}
 \item{magnitude}{magnitude of the vector (its speed, if u and v are velocities)}
-\item{length}{drawn length of the arrow, in axis units}
+\item{length}{length of the arrow in axis units, which is negative if \code{scale} is negative. See the section on date and time axes for their units.}
 }
+Straight arrows have one row per arrow. Curved arrows have one row per vertex, ordered from the tail to the tip of each arrow.
 }
 
 \examples{
 library(ggplot2)
-# Quiver plots of mathematical functions
-field <- expand.grid(x=seq(0,pi,pi/12), y=seq(0,pi,pi/12))
-ggplot(field, aes(x=x,y=y,u=cos(x),v=sin(y))) +
-  geom_quiver()
-
-# Removing automatic scaling
-ggplot(seals, aes(x=long, y=lat, u=delta_long, v=delta_lat)) +
-  geom_quiver(scale_to="data") +
-  borders("state")
-
-# Vector field from a joint function of x and y
-spiral <- function(x, y) data.frame(u = -y - 0.3*x, v = x - 0.3*y)
-field <- expand.grid(x=seq(-2,2,length.out=11), y=seq(-2,2,length.out=11))
-field <- cbind(field, spiral(field$x, field$y))
-ggplot(field, aes(x, y, u=u, v=v)) +
-  geom_quiver()
-
-# Equal-length arrows centered on each point, coloured by speed
-ggplot(field, aes(x, y, u=u, v=v, colour=after_stat(magnitude))) +
-  geom_quiver(normalize=TRUE, pivot=0.5) +
+# Vectors on a grid of positions
+grid <- expand.grid(x = seq(0, pi, pi / 12), y = seq(0, pi, pi / 12))
+ggplot(grid, aes(x, y, u = cos(x), v = sin(y))) +
+  geom_quiver() +
   coord_equal()
 
+# Vectors estimated on a coarser grid, scaled to fill the wider gaps
+ggplot(grid, aes(x, y, u = cos(x), v = sin(y))) +
+  geom_quiver(grid_dim = 7) +
+  coord_equal()
+
+\dontshow{if (requireNamespace("maps", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+# Vectors in the units of the axes, on a map
+ggplot(seals, aes(long, lat)) +
+  geom_path(aes(group = group), data = map_data("state"), colour = "grey50") +
+  geom_quiver(aes(u = delta_long, v = delta_lat), scale_to = "data") +
+  coord_quickmap()
+\dontshow{\}) # examplesIf}
+# Equal-length arrows centred on each point, coloured by speed
+ggplot(grid, aes(x, y, u = cos(x), v = sin(y))) +
+  geom_quiver(aes(colour = after_stat(magnitude)), grid_dim = 7, normalize = TRUE, pivot = 0.5) +
+  coord_equal()
+
+# Closed arrowheads that are 30\% of the length of each arrow
+ggplot(grid, aes(x, y, u = cos(x), v = sin(y))) +
+  geom_quiver(grid_dim = 7, head_size = rel(0.3), arrow = grid::arrow(type = "closed")) +
+  coord_equal()
+
+# Curved arrows that follow gridded data
+ggplot(grid, aes(x, y, u = cos(x), v = sin(y))) +
+  geom_quiver(curve = TRUE, grid_dim = 5) +
+  coord_equal()
+
+# Curved arrows from scattered points, following a function
+spiral <- function(x, y) list(u = -y - 0.3 * x, v = x - 0.3 * y)
+points <- data.frame(x = c(-1.6, -0.9, 0.3, 0.8, 1.5), y = c(0.4, -1.2, 1.4, -0.5, 0.9))
+ggplot(points, aes(x, y)) +
+  geom_point() +
+  geom_quiver(field = spiral, curve = TRUE) +
+  coord_equal()
+
+# Circular arcs from the turn rate of each vector, in radians per unit of time
+turns <- data.frame(x = 1:5, y = 0, u = 0, v = 1, turn = c(-2, -1, 0, 1, 2))
+ggplot(turns, aes(x, y, u = u, v = v, turn = turn)) +
+  geom_quiver(curve = TRUE) +
+  coord_equal()
+
+}
+\seealso{
+\code{\link{StatQuiver}} for adding new sources of vectors.
 }

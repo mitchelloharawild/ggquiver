@@ -43,7 +43,7 @@ test_that("grids with rounding error are drawn like exact grids", {
   noisy <- exact
   noisy$x[4] <- 0.1 * 3
   expect_equal(length(unique(noisy$x)), 6)
-  for (args in list(list(), list(scale_to = "spacing"))) {
+  for (args in list(list(), list(scale_to = "spacing"), list(curve = TRUE), list(grid_dim = 3))) {
     layer <- do.call(geom_quiver, args)
     expect_equal(
       layer_data(ggplot(noisy, aes(x, y, u = 1, v = y)) + layer),

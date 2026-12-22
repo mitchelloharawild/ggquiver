@@ -28,12 +28,29 @@
 
 ## New features
 
+* Added curved arrows to `geom_quiver()` and `stat_quiver()`. With
+  `curve = TRUE`, arrows on gridded data follow the vector field instead of
+  being drawn straight, and are as long as the matching straight arrows.
+  `vertices` sets the number of points drawn along each curve.
+* Added the `field` argument to `geom_quiver()` and `stat_quiver()`, a
+  `function(x, y)` returning `u` and `v`. The `u` and `v` aesthetics are optional
+  when it is given, and curved arrows follow it from any position, including
+  scattered data.
+* Added the `turn` aesthetic, the turn rate of each vector in radians per unit of
+  time. With `curve = TRUE`, these arrows are drawn as circular arcs.
+* Added the `grid_dim` argument to `stat_quiver()`,
+  the number of grid points along each axis, such as `grid_dim = 7` or
+  `grid_dim = c(20, 10)`. `stat_quiver()` interpolates gridded data to estimate
+  vectors at these points, and arrows are scaled to fit the new grid. It can also
+  be given to `geom_quiver()`. Every row is still drawn by default.
 * Added the `scale`, `scale_to`, `pivot` and `normalize` arguments, which control
   the length and placement of arrows. `normalize = TRUE` draws arrows of equal
   length that keep their direction.
 * Added the computed variables `magnitude` (vector speed) and `length` (drawn
   length in axis units), for example `aes(colour = after_stat(magnitude))`. They
   replace the undocumented `veclength` and `vectorsize` variables.
+* New sources of vectors can be added by extending `StatQuiver` with a `source()`
+  method. See `?StatQuiver` for an example.
 
 ## Deprecated arguments
 
@@ -51,6 +68,9 @@
 
 * The deprecated arguments are now after `...`, so they must be named in full.
   Unnamed arguments after `position` are now matched to the new arguments.
+* `StatQuiver` now scales arrows in `compute_layer()`, so its `compute_panel()`
+  method no longer accepts `center`, `rescale` or `vecsize`. Its required
+  aesthetics are now only `x` and `y`.
 * Arrows on `Date` axes no longer snap to whole days, so they have their true
   length and direction, and centred arrows keep their horizontal part. The same
   applies to the whole periods of other time axes, such as those of the ggtime
@@ -63,6 +83,8 @@
 * Positions that only differ by floating point error, such as `0.3` and
   `0.1 * 3`, are now treated as the same position. Previously arrows scaled to the
   gap between them were too short to see.
+* `GeomQuiver` now draws data without `xend` and `yend` as paths, with one arrow
+  for each `group`.
 
 # ggquiver 0.5.0
 * Fixed automatic `vecsize` grid detection incorrectly rescaling arrows for 

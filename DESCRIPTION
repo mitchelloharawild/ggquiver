@@ -3,8 +3,8 @@ Version: 0.5.0.9000
 Title: Quiver Plots for 'ggplot2'
 Description: An extension of 'ggplot2' to provide quiver plots to visualise vector fields. 
     This functionality is implemented using a geom to produce a new graphical layer, which
-    allows aesthetic options. This layer can be overlaid on a map to improve visualisation
-    of mapped data.
+    allows aesthetic options. Arrows can be straight, or curve along the vector field.
+    This layer can be overlaid on a map to improve visualisation of mapped data.
 Depends:
     R (>= 3.2.0)
 Imports:
@@ -13,6 +13,7 @@ Imports:
     grid,
     lifecycle
 Suggests: 
+    mapproj,
     maps,
     sf,
     pkgdown,
