@@ -254,6 +254,37 @@ panels. Here the second flow is three times as fast.</p>
 <code>scale_to = "panel"</code> scales each one separately. Lengths
 can’t then be compared between panels.</p>
 </div>
+<div class="section level3">
+<h3 id="other-arrow-styles">Other arrow styles<a class="anchor" aria-label="anchor" href="#other-arrow-styles"></a>
+</h3>
+<p>The <a href="https://teunbrand.github.io/ggarrow/" class="external-link">ggarrow</a>
+package draws arrows with other heads, and can add fins to their tails.
+Its geoms work with ggquiver by setting <code>stat = "quiver"</code>,
+which accepts the same arguments for scaling, <code>pivot</code>,
+<code>grid_dim</code> and <code>curve</code>. Use
+<code><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow_segment.html" class="external-link">geom_arrow_segment()</a></code> for straight arrows, and
+<code><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow.html" class="external-link">geom_arrow()</a></code> for curved arrows.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://teunbrand.github.io/ggarrow/" class="external-link">ggarrow</a></span><span class="op">)</span></span>
+<span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow_segment.html" class="external-link">geom_arrow_segment</a></span><span class="op">(</span></span>
+<span>  stat <span class="op">=</span> <span class="st">"quiver"</span>, grid_dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">6</span><span class="op">)</span>, pivot <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  linewidth <span class="op">=</span> <span class="fl">0.5</span>, force_arrow <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="https://teunbrand.github.io/ggarrow/reference/geom_arrow.html" class="external-link">geom_arrow</a></span><span class="op">(</span></span>
+<span>  stat <span class="op">=</span> <span class="st">"quiver"</span>, grid_dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">6</span><span class="op">)</span>, scale <span class="op">=</span> <span class="fl">1.5</span>, pivot <span class="op">=</span> <span class="fl">0.5</span>, curve <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  arrow_fins <span class="op">=</span> <span class="fu"><a href="https://teunbrand.github.io/ggarrow/reference/arrow_ornaments.html" class="external-link">arrow_fins_feather</a></span><span class="op">(</span><span class="op">)</span>, length_fins <span class="op">=</span> <span class="fl">8</span>, linewidth <span class="op">=</span> <span class="fl">0.5</span>, force_arrow <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p><img src="ggquiver_files/figure-html/ggarrow-1.png" class="r-plt" alt="Straight arrows on the spiral with solid, winged heads." width="49%"><img src="ggquiver_files/figure-html/ggarrow-2.png" class="r-plt" alt="Curved arrows on the spiral with solid, winged heads and feathered tails." width="49%"></p>
+<p>ggarrow leaves out arrows that are too short for their head and fins,
+which would hide the smallest vectors. Use
+<code>force_arrow = TRUE</code> to draw them. The size of the heads is
+set with <code>length_head</code> instead of <code>head_size</code>.</p>
+<p>Vectors of zero have no direction, but
+<code>force_arrow = TRUE</code> draws a head for them that points right,
+and <code><a href="https://teunbrand.github.io/ggarrow/reference/arrow_ornaments.html" class="external-link">arrow_head_line()</a></code> currently gives an error. Leave these
+vectors out of the data, or choose a <code>grid_dim</code> that avoids
+them as above.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="sources-of-vectors">Sources of vectors<a class="anchor" aria-label="anchor" href="#sources-of-vectors"></a>
@@ -315,7 +346,7 @@ to the smallest gap instead.</p>
 <code>x</code> and <code>y</code> that returns <code>u</code> and
 <code>v</code>. It chooses the grid for you, so there is no data to
 prepare. This example is the motion of a pendulum.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pendulum</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>u <span class="op">=</span> <span class="va">y</span>, v <span class="op">=</span> <span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
@@ -333,7 +364,7 @@ prepare. This example is the motion of a pendulum.</p>
 <p>These 40 noisy measurements of the spiral are at random positions.
 They are drawn in axis units by default, so <code>scale = 0.3</code>
 shortens the arrows to reduce overlap.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">measured</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
 <span>  x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">40</span>, <span class="op">-</span><span class="fl">3</span>, <span class="fl">3</span><span class="op">)</span>,</span>
@@ -351,13 +382,13 @@ shortens the arrows to reduce overlap.</p>
 Instead, fit a model to the measurements. A linear model suits this
 field, but any model that predicts <code>u</code> and <code>v</code>
 will work.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">u</span>, <span class="va">v</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span> <span class="op">+</span> <span class="va">y</span>, data <span class="op">=</span> <span class="va">measured</span><span class="op">)</span></span>
 <span><span class="va">fitted_field</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Give the model’s predictions as the <code>field</code>, and leave out
 <code>u</code> and <code>v</code>. The model can then be drawn on a grid
 that covers the data, with straight or curved arrows.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">measured</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">x</span>, y <span class="op">=</span> <span class="va">y</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/geom_quiver.html">geom_quiver</a></span><span class="op">(</span>field <span class="op">=</span> <span class="va">fitted_field</span>, grid_dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">7</span>, <span class="fl">5</span><span class="op">)</span>, curve <span class="op">=</span> <span class="cn">TRUE</span>, pivot <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
@@ -377,7 +408,7 @@ turn anticlockwise.</p>
 <code><a href="https://dplyr.tidyverse.org/reference/storms.html" class="external-link">dplyr::storms</a></code>, which has their position every 6 hours.
 Turning only makes sense if both axes have the same units, so the
 positions are first projected to kilometres.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span>
 <span><span class="va">atlantic</span> <span class="op">&lt;-</span> <span class="st">"+proj=lcc +lat_1=20 +lat_2=50 +lat_0=30 +lon_0=-60 +units=km"</span></span>
 <span></span>
@@ -390,7 +421,7 @@ positions are first projected to kilometres.</p>
 from the movement before it (<code>dx</code> and <code>dy</code>) and
 after it (<code>lead(dx)</code> and <code>lead(dy)</code>).
 <code><a href="https://rdrr.io/r/base/Trig.html" class="external-link">atan2()</a></code> gives the angle between the two movements.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tracks</span> <span class="op">&lt;-</span> <span class="va">tracks</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">name</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
@@ -404,7 +435,7 @@ position at midday. The points are the recorded positions.
 <code><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf()</a></code> adds a map below them, and
 <code><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">coord_sf()</a></code> draws everything in the projection used above.
 Antarctica is left out because this projection distorts it.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">world</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf</a></span><span class="op">(</span><span class="fu">maps</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/maps/man/map.html" class="external-link">map</a></span><span class="op">(</span><span class="st">"world"</span>, plot <span class="op">=</span> <span class="cn">FALSE</span>, fill <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">ID</span> <span class="op">!=</span> <span class="st">"Antarctica"</span><span class="op">)</span></span>
 <span></span>
