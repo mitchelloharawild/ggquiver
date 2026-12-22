@@ -1,9 +1,13 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
+<url><loc>https://pkg.mitchelloharawild.com/ggquiver/articles/ggquiver.html</loc></url>
+<url><loc>https://pkg.mitchelloharawild.com/ggquiver/articles/index.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/authors.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/index.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/news/index.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/reference/geom_quiver.html</loc></url>
+<url><loc>https://pkg.mitchelloharawild.com/ggquiver/reference/ggquiver-ggproto.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/reference/ggquiver-package.html</loc></url>
 <url><loc>https://pkg.mitchelloharawild.com/ggquiver/reference/index.html</loc></url>
+<url><loc>https://pkg.mitchelloharawild.com/ggquiver/reference/stat_quiver_function.html</loc></url>
 </urlset>
 

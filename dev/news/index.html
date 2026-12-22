@@ -26,6 +26,9 @@
 
     <div id="navbar" class="navbar-collapse collapse">
       <ul class="nav navbar-nav"><li>
+  <a href="../articles/ggquiver.html">Get started</a>
+</li>
+<li>
   <a href="../reference/index.html">Reference</a>
 </li>
 <li>
@@ -52,6 +55,53 @@
 
     <div class="section level2">
 <h2 class="page-header" data-toc-text="development version" id="ggquiver-development-version">ggquiver (development version)<a class="anchor" aria-label="anchor" href="#ggquiver-development-version"></a></h2>
+<div class="section level3">
+<h3 id="changes-to-faceted-plots-development-version">Changes to faceted plots<a class="anchor" aria-label="anchor" href="#changes-to-faceted-plots-development-version"></a></h3>
+<ul><li>Arrow lengths can now be compared between facets, which changes existing faceted plots. Arrows scaled to the spacing of the data (the default for gridded data) now share one scale across all panels. Previously each panel was scaled separately, so vectors of 1 and 10 in separate facets were drawn at the same length. They are now drawn at 0.1 and 1 times the grid spacing. Use <code>scale_to = "panel"</code> to restore the old behaviour for gridded data. Plots without facets are not affected by this change.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changes-to-arrowheads-development-version">Changes to arrowheads<a class="anchor" aria-label="anchor" href="#changes-to-arrowheads-development-version"></a></h3>
+<ul><li>Arrowheads are now 5 times the line width, and at most half the length of the arrow, which changes the appearance of existing plots. Previously they were always half the length of the arrow, so long arrows had very large heads, and sizes were incorrect in panels that weren’t square. Use <code>head_size = rel(0.5)</code> for heads that are always half the length of the arrow.</li>
+<li>Added the <code>head_size</code> argument to <code><a href="../reference/geom_quiver.html">geom_quiver()</a></code>. It accepts a multiple of the line width, a <code><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit()</a></code> for a fixed size, <code><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">rel()</a></code> for a proportion of the arrow’s length, or a <code>function(length, linewidth)</code> for any other rule.</li>
+<li>Fixed arrowheads having the wrong size when other arrows in the layer were removed for being outside the limits.</li>
+<li>
+<code>arrow = NULL</code> now draws lines without arrowheads instead of giving an error, and <code>na.rm = TRUE</code> now silences the warning about straight arrows that end outside the limits.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<ul><li>Added curved arrows to <code><a href="../reference/geom_quiver.html">geom_quiver()</a></code> and <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code>. With <code>curve = TRUE</code>, arrows on gridded data follow the vector field instead of being drawn straight, and are as long as the matching straight arrows. <code>vertices</code> sets the number of points drawn along each curve.</li>
+<li>Added <code><a href="../reference/stat_quiver_function.html">stat_quiver_function()</a></code>, which draws the vector field of a <code>function(x, y)</code> without any data. It draws a grid of arrows over <code>xlim</code> and <code>ylim</code>, or over the range of the other layers.</li>
+<li>Added the <code>field</code> argument to <code><a href="../reference/geom_quiver.html">geom_quiver()</a></code> and <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code>, a <code>function(x, y)</code> returning <code>u</code> and <code>v</code>. The <code>u</code> and <code>v</code> aesthetics are optional when it is given, and curved arrows follow it from any position, including scattered data.</li>
+<li>Added the <code>turn</code> aesthetic, the turn rate of each vector in radians per unit of time. With <code>curve = TRUE</code>, these arrows are drawn as circular arcs.</li>
+<li>Added the <code>grid_dim</code> argument to <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code> and <code><a href="../reference/stat_quiver_function.html">stat_quiver_function()</a></code>, the number of grid points along each axis, such as <code>grid_dim = 7</code> or <code>grid_dim = c(20, 10)</code>. <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code> interpolates gridded data to estimate vectors at these points, and arrows are scaled to fit the new grid. It can also be given to <code><a href="../reference/geom_quiver.html">geom_quiver()</a></code>. Every row is still drawn by default.</li>
+<li>Added the <code>scale</code>, <code>scale_to</code>, <code>pivot</code> and <code>normalize</code> arguments, which control the length and placement of arrows. <code>normalize = TRUE</code> draws arrows of equal length that keep their direction.</li>
+<li>Added the computed variables <code>magnitude</code> (vector speed) and <code>length</code> (drawn length in axis units), for example <code>aes(colour = after_stat(magnitude))</code>. They replace the undocumented <code>veclength</code> and <code>vectorsize</code> variables.</li>
+<li>New sources of vectors can be added by extending <code>StatQuiver</code> with a <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code> method. See <code><a href="../reference/ggquiver-ggproto.html">?StatQuiver</a></code> for an example.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="deprecated-arguments-development-version">Deprecated arguments<a class="anchor" aria-label="anchor" href="#deprecated-arguments-development-version"></a></h3>
+<ul><li>These arguments of <code><a href="../reference/geom_quiver.html">geom_quiver()</a></code> and <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code> still work, with a warning that shows the code to use instead. It is an error to use them with the arguments that replace them:
+<ul><li>
+<code>vecsize</code> is replaced by <code>scale_to</code> and <code>scale</code>. Use <code>scale_to = "data"</code> for <code>vecsize = 0</code>, and <code>scale_to = "spacing", scale = k</code> for <code>vecsize = k</code>.</li>
+<li>
+<code>center</code> is replaced by <code>pivot</code>, the part of the arrow placed on the point. Use <code>pivot = 0.5</code> for <code>center = TRUE</code>. <code>pivot = 1</code> places the arrow’s tip.</li>
+<li>
+<code>rescale</code> has no equivalent, because it changes the direction of arrows. Consider <code>normalize = TRUE</code> for equal-length arrows that keep their direction.</li>
+</ul></li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-development-version">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-development-version"></a></h3>
+<ul><li>The deprecated arguments are now after <code>...</code>, so they must be named in full. Unnamed arguments after <code>position</code> are now matched to the new arguments.</li>
+<li>
+<code>StatQuiver</code> now scales arrows in <code>compute_layer()</code>, so its <code>compute_panel()</code> method no longer accepts <code>center</code>, <code>rescale</code> or <code>vecsize</code>. Its required aesthetics are now only <code>x</code> and <code>y</code>.</li>
+<li>Arrows on <code>Date</code> axes no longer snap to whole days, so they have their true length and direction, and centred arrows keep their horizontal part. The same applies to the whole periods of other time axes, such as those of the ggtime package. Date-time axes keep their existing units.</li>
+<li>
+<code><a href="../reference/geom_quiver.html">geom_quiver()</a></code> and <code><a href="../reference/geom_quiver.html">stat_quiver()</a></code> now work with discrete axes.</li>
+<li>Automatic grid detection now compares the gaps between positions relative to their size, and accepts differences of up to 2%. Closely spaced irregular points, such as positions within 0.01 units, are no longer treated as a grid, and evenly spaced data are recognised whatever their gaps.</li>
+<li>Positions that only differ by floating point error, such as <code>0.3</code> and <code>0.1 * 3</code>, are now treated as the same position. Previously arrows scaled to the gap between them were too short to see.</li>
+<li>
+<code>GeomQuiver</code> now draws data without <code>xend</code> and <code>yend</code> as paths, with one arrow for each <code>group</code>.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="page-header" data-toc-text="0.5.0" id="ggquiver-050">ggquiver 0.5.0<small>2026-08-20</small><a class="anchor" aria-label="anchor" href="#ggquiver-050"></a></h2>
