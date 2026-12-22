@@ -54,6 +54,10 @@
   replace the undocumented `veclength` and `vectorsize` variables.
 * New sources of vectors can be added by extending `StatQuiver` with a `source()`
   method. See `?StatQuiver` for an example.
+* Quiver plots can be drawn with the arrow styles of the ggarrow package, by using
+  `stat = "quiver"` in `ggarrow::geom_arrow_segment()` or `ggarrow::geom_arrow()`
+  (#11).
+* Added an introductory vignette, see `vignette("ggquiver")`.
 
 ## Deprecated arguments
 
